@@ -1,7 +1,7 @@
 ---
 name: Managing LLM Costs
 code: BRA212
-version: 11
+version: 12
 description: How to keep LLM spend down in a Telos Brain — aim for 80% cache
   reads (or turn on automatic caching), convert JSON tool data to markdown or
   CSV, treat tool definitions as mini-skills to cut retries, compact older
@@ -129,8 +129,8 @@ US2,Sam Reid,sam@acme.com,Engineer
 ### Tool `response-markdown` (when the API still returns JSON)
 
 Declared tools can reshape the JSON body before the model sees it
-(**BRA204** §3.5). Use YAML block scalars. The `result` scope is **flat**
-(nested objects/arrays are stringified):
+(**BRA204** §3.5). Use YAML block scalars. Dots walk nested objects and
+`{{#result.items}}` loops arrays. A missing field is a silent blank:
 
 ```yaml
 name: list_widgets
@@ -164,6 +164,11 @@ Rules:
 - `input-tools` results also sit in context and are capped at 200,000
   characters — format those payloads the same way, or the first turn is
   already bloated.
+- A document the caller slices differently each time uses `query-mode` on
+  the tool (**BRA214**). The API still returns the full JSON. It does not
+  grow a `query` parameter, and a blank expression does not mean "return
+  the document". The brain returns the learned schema when the caller
+  omits the expression.
 
 ---
 

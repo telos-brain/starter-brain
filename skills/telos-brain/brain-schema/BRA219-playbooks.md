@@ -1,7 +1,7 @@
 ---
 name: Playbooks
 code: BRA219
-version: 9
+version: 10
 description: File format for playbooks/{name}.yml — path, fields, node types,
   channels, and connections. Load this when writing or editing the YAML. What
   to draw, and why, is BRA221. Playbooks are not executable.
@@ -105,6 +105,7 @@ be from 0 to 1.
 | `workflow` | A process step in the brain. | Workflow `code` (**BRA217**). |
 | `skill-book` | Knowledge the process uses. | Skill book `code` (**BRA215**). |
 | `blueprint` | Memory the process reads. | Blueprint `code` (**BRA216**). |
+| `journal` | A journal the process writes or reads. | Journal `code` (**BRA418**). |
 | `action` | A scheduled, human, AI, or tool step. Not linked to a schema file. | Omit `schema-name`. |
 
 `kind` is only valid on `action`:
@@ -131,7 +132,7 @@ the column positions change.
 | --- | --- | --- |
 | `engagement` | System of Engagement | Connector, action |
 | `action` | System of Action | Agent, action |
-| `intelligence` | System of Intelligence | Workflow, skill book, blueprint, action |
+| `intelligence` | System of Intelligence | Workflow, skill book, blueprint, journal, action |
 | `record` | System of Record | Connector, action |
 
 ## 5. Connections

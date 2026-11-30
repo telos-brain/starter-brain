@@ -1,7 +1,7 @@
 ---
 name: Updating a Brain from a Template
 code: BRA206
-version: 7
+version: 9
 description: How to update an existing brain's configuration from a source
   (template) brain via the Management API — POST
   /brains/{targetInstance}/update-from/{sourceInstance} — including version
@@ -136,19 +136,22 @@ redeploy):
 | Tool groups | `name` | Upserted by name (not independently versioned) |
 | Tools | `name` | Parameters replaced wholesale when the tool is Created/Updated |
 | Workflows | `code` | Tool lists replaced wholesale when the workflow is Created/Updated; tools re-linked by **name** on the destination |
-| Blueprints | `code` | Categories, entries, chunks, and embeddings replaced wholesale when the blueprint is Created/Updated |
+| Blueprints | `code` | Header and categories are updated when the blueprint is Created/Updated, and entries are merged by title. An entry that exists only on the destination is kept, with its chunks. If the destination has entries in a category the template no longer lists, the blueprint is left unchanged. A VersionConflict also leaves it untouched. |
 
 ### Versionless resources (upsert-always)
 
 Connectors, entity types, entity variable keys, and unit-of-work types have no
 version field. They are always created or refreshed. They never produce
-`VersionConflict`. Versions in the summary are reported as `0`.
+`VersionConflict`. Versions in the summary are reported as `0`. Journals are
+also versionless. A journal that already has entries is reported as
+`VersionConflict` and left unchanged, so the upgrade does not rewrite it.
 
 | Layer | Matched by | Notes |
 |---|---|---|
 | Connectors | `name` | Parameters replaced wholesale. Destination-only connectors are left alone. Runtime-discovered OAuth endpoints (`authorization-url` / `token-url` / `oauth-scope`) are kept when the source omits them. |
 | Entity types | `code` | Variable keys reconciled (keys absent from the source are removed) |
 | Unit-of-work types | `code` | Variable keys reconciled (keys absent from the source are removed) |
+| Journals | `code` | Definition (name, description, scope, prefix) is updated only when the destination journal has no entries. A journal that has entries is left unchanged. `NextEntryNumber` is never taken from the template. Destination-only journals are left alone. |
 
 ---
 
@@ -160,7 +163,8 @@ version field. They are always created or refreshed. They never produce
 - Tools (groups, tools, and parameters)
 - Workflows (tool lists re-linked by name on the destination)
 - Skills (books, categories, and skills)
-- Memory (blueprints, categories, entries, chunks, and embeddings)
+- Memory (blueprint headers, categories, and entries that exist on the source; destination-only entries are kept)
+- Journals (definition only)
 - Schema types (entity types and variable keys; unit-of-work types)
 
 ### Not touched
@@ -172,6 +176,10 @@ version field. They are always created or refreshed. They never produce
 | **OAuth tokens** | Runtime Connect state; the destination must reconnect. Tokens are also excluded from clone. |
 | **Brain users** | Names, emails, and user variables stay on the destination. `users.yml` is not copied (**BRA416**). |
 | **Playbooks** | `playbooks/{name}.yml` stays on the destination. Update-from does not copy playbooks (**BRA219**). |
+| **Blueprint with entries in a removed category** | The blueprint, its categories and its entries stay as they are. The summary reports it as not updated. |
+| **Journal that already has entries** | The definition and the notes stay as they are. The summary reports the journal as not updated. |
+| **Blueprint entries written on the destination** | When the blueprint is updated, a title that is not on the source stays, including its chunks. A title that is on the source is updated when the blueprint version is accepted. |
+| **Journal entries** | Append-only notes. Update-from never deletes or rewrites them, and does not reset the journal's entry counter. |
 | **Runtime data** | Workflow runs, entities, units of work, inbox entries and tasks, etc. |
 
 ### Transactionality

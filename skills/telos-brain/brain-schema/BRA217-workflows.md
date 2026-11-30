@@ -1,7 +1,7 @@
 ---
 name: Workflows
 code: BRA217
-version: 17
+version: 18
 description: How to author workflow markdown — frontmatter, types, triggers,
   tools / available-tools, input-tools, LLM execution settings, session
   timeout, external agent deployment, the MCP server URL for a type MCP
@@ -195,6 +195,11 @@ first. If more than one live template has that `instanceName` and the person
 has no brain of that name, consent returns 409. The issued token works only on
 this URL and only for the person's own brain. The organisation-coded URL above
 is unchanged.
+
+The workflow body is also returned by `get_workflow_instructions`. The tool
+takes no parameters and reads the workflow it was called from. On an MCP
+workflow that is the MCP workflow, so a client that only forwards the tool
+list can still read the instructions. Inject the tool on that workflow.
 
 ## 1. Pre-called tools (`input-tools`)
 

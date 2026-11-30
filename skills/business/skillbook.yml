@@ -1,7 +1,7 @@
 name: Business
 code: BUS
 prefix: BUS
-version: 1
+version: 2
 description: >-
   Starter skillbook for small-business operations — sales, customer management,
   operations, finance, and general skills.
@@ -11,7 +11,10 @@ categories:
     index: 100
     skills: []
   - name: Customer Management
-    description: Managing client relationships, communication and retention
+    description: >-
+      Managing a client relationship — onboarding, retention, and how the
+      relationship is held. Distinct from General, which is the craft of a
+      message to any audience.
     index: 200
     skills: []
   - name: Operations
@@ -23,6 +26,10 @@ categories:
     index: 400
     skills: []
   - name: General
-    description: General skills that span multiple areas
+    description: >-
+      Practices that span the business, including how a message carries a
+      person from an idea they already hold to a new one. Distinct from
+      Customer Management, which is the client relationship itself.
     index: 500
-    skills: []
+    skills:
+      - general/BUS501-join-the-dots.md

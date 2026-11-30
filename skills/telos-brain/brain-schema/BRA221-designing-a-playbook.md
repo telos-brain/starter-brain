@@ -1,7 +1,7 @@
 ---
 name: Designing a Playbook
 code: BRA221
-version: 2
+version: 3
 description: How to turn one problem into a playbook on the four-channel
   canvas. Load this when a user wants to solve a problem and the first
   artefact is a playbook YAML. Decides the system, the nodes, the notes,
@@ -44,7 +44,7 @@ that does both jobs in this playbook is two nodes.
 | --- | --- | --- |
 | `engagement` | System of Engagement | Where the organisation meets a customer or the outside world. |
 | `action` | System of Action | The actor, and the actions that show how the work moves. |
-| `intelligence` | System of Intelligence | The brain: workflows, skill books, blueprints. |
+| `intelligence` | System of Intelligence | The brain: workflows, skill books, blueprints, journals. |
 | `record` | System of Record | Where the truth of this job is stored. |
 
 ### Engagement
@@ -78,8 +78,8 @@ scheduled). A person is `human`. The keys are in **BRA219**.
 
 ### Intelligence
 
-Workflows, skill books, and blueprints live here. A workflow is the brain's
-part in this one job. A skill book or a blueprint is drawn when this job
+Workflows, skill books, blueprints, and journals live here. A workflow is the brain's
+part in this one job. A skill book, a blueprint, or a journal is drawn when this job
 uses it.
 
 MCP is not a node and not a fifth system. An MCP connection is the line from
@@ -106,7 +106,7 @@ Draw a node for:
 - The agent.
 - The start of the job.
 - Each workflow this job calls.
-- A skill book or blueprint this job uses.
+- A skill book, blueprint, or journal this job uses.
 - A branch, as an action, when there are only a few and seeing the choice is
   the point of the picture.
 

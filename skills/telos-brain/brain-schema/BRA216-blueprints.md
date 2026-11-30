@@ -1,15 +1,17 @@
 ---
 name: Blueprints
 code: BRA216
-version: 1
+version: 2
 description: How to author blueprint.yml and blueprint entry markdown — scope,
   categories, and per-entry frontmatter. Load this when creating or editing a
-  blueprint or one of its entries.
+  blueprint or one of its entries. A chronological log is a journal (BRA418).
 ---
 
 # Blueprints
 
-A blueprint is a scoped collection of long-form knowledge. The `blueprint.yml`
+A blueprint is a scoped collection of long-form knowledge. A chronological log
+belongs in a journal (**BRA418**), not a blueprint: blueprint titles are unique
+and an update replaces the entry. The `blueprint.yml`
 manifest declares the **scope** and the **categories**; the blueprint's entries
 are the **sibling markdown files** in the same folder, each tagged with a
 category in its frontmatter. Overview and versioning: **BRA201**. Entity and

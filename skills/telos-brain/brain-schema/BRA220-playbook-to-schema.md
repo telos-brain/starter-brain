@@ -1,7 +1,7 @@
 ---
 name: Playbook to schema
 code: BRA220
-version: 2
+version: 3
 description: How to turn a playbook into brain schema — channels, node types,
   connections, and notes. Load this when building schema from a playbook.
   Designing the playbook is BRA221. File format is BRA219. Field formats stay
@@ -136,5 +136,7 @@ survive the next client.
 - `connectors/{name}.yml`
 - Blueprint entries. If a blueprint node is on the canvas, name it in the
   summary and leave it.
+- Journal notes. If a journal node is on the canvas, name the journal in the
+  summary and leave the notes.
 - One file for every node.
 - One workflow for every branch of an action.

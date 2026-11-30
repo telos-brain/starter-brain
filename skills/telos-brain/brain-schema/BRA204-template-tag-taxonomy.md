@@ -314,18 +314,32 @@ Local: {{now.localDayOfWeek}} {{now.localDate}} {{now.localTime}}
 
 | | |
 | --- | --- |
-| **Type** | Open-ended flat key/value bag |
-| **Sort** | N/A |
+| **Type** | Open-ended object. Nested objects and arrays are walkable |
+| **Sort** | Array order is the order in the JSON |
 | **Source** | Caller-supplied tool/API response (e.g. tool `response-markdown`) |
 
 | Field | Description |
 | --- | --- |
-| `result.{anyKey}` | Top-level key from the JSON response body |
+| `result.{field}` | A field. Dots walk nested objects: `{{result.contact.name}}` |
+| `result.items` / `result.count` | When a baked `query` returns an array: the elements, and how many there are |
+| `result.value` | When a baked `query` returns a scalar (string, number, boolean, or null) |
 | `result.error` | On `error-markdown` only: raw tool error text, unless the JSON body already has an `error` key |
 
 Notes:
 
-- The result scope is **flat**. Nested JSON objects/arrays are stringified.
+- A JSON object is a bag of its properties. Nested objects stay walkable, and
+  arrays can be looped: `{{#result.items}}...{{/result.items}}`. Inside that
+  loop, `{{result.field}}` is the current element. A scalar element is
+  `{{result.value}}`. Nested loops work the same way.
+- Printing a nested object or array on its own (`{{result.meta}}`) still
+  prints its JSON text. Existing flat tags such as `{{result.status}}` are
+  unchanged.
+- A missing field, an empty array, and a null are silent blanks.
+- A baked `query` that returns an array is exposed as `result.items` and
+  `result.count`, not as the array's own keys. A scalar result is
+  `result.value`. This applies only when the baked query is the result that
+  was rendered. A caller query (`query-mode`) returns JSON and does not run
+  `response-markdown`.
 - If the tool body is not valid JSON, the scope is `{ result: "<raw content>" }`
   — use `{{result.result}}` to print the whole body.
 - On the **error-markdown** path, `{{result.error}}` is also synthesised from the
@@ -333,6 +347,8 @@ Notes:
   `{{result.error}}` in `error-markdown`; `{{result.result}}` still works for
   non-JSON error bodies.
 - Field names are unknown at parse time; consult the tool's response payload.
+- Rendering still happens before the 200,000 character cap. A rendered result
+  over that cap is truncated with the usual suffix.
 
 **Example — tool response-markdown:**
 
@@ -343,6 +359,17 @@ response-markdown: |
 error-markdown: |
   Failed: {{result.error}}
 ```
+
+**Example — nested fields and a row loop:**
+
+```yaml
+response-markdown: |
+  {{result.contact.name}}
+  {{#result.items}}{{result.id}},{{result.name}}
+  {{/result.items}}
+```
+
+A missing `{{result.note}}` prints nothing.
 
 ---
 
@@ -721,7 +748,7 @@ Notes:
 | `run` | — | `reference` (AI-facing run code for `set_run_grading`), `telemetry` (OTEL GenAI JSON for subject run) |
 | `skillBooks` | root → `.categories` → `.skills` | `skillBook.*`, `category.*`, `skill.*` |
 | `now` | — | `utcDate`, `utcTime`, `utcDayOfWeek`, `localDate`, `localTime`, `localDayOfWeek` |
-| `result` | — | `{anyKey}` (flat) |
+| `result` | `.items`, and any array field | `{field}` (dots walk objects); `items`/`count` for a baked-query array; `value` for a baked-query scalar |
 | `input` | — | `{key}` (flat; Execution API `variables` + workflow-tool / `run_workflow` params) |
 | `blueprint` | `.categories` → `.entries`; `.entries` | `blueprint.code/name/description`; `category.name/description`; `entry.title/version/category` |
 | `blueprints` | root → `.categories` → `.entries`; `.entries` | `blueprint.code/name/description`; `category.name/description`; `entry.title/version/category` |

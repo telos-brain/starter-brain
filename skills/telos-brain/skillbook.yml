@@ -1,7 +1,7 @@
 name: Telos Brain
 code: BRA
 prefix: BRA
-version: 66
+version: 68
 categories:
   - name: Concepts
     description: "The foundational theory of Telos Brain: what it is, how it works,
@@ -74,7 +74,8 @@ categories:
       Covers authentication (Clerk organisation JWT and tbk_ organisation API
       keys), shared conventions (status codes, error shape, instance slugs),
       public organisation signup, organisation settings, the daily cost-series
-      read for one Brain, and HTTP contracts for provisioning and configuring
+      read for one Brain, importing a playbook from a library brain
+      (catalogue, preview, and mapped import), and HTTP contracts for provisioning and configuring
       brains. Distinct from Brain Schema (200s),
       which covers authoring the files the CLI uploads, and from Run (400s),
       which covers the Execution API used to run workflows.
@@ -82,6 +83,7 @@ categories:
     skills:
       - ./management-api/BRA301-management-api-authentication-conventions.md
       - ./management-api/BRA302-management-api-cost-series.md
+      - ./management-api/BRA303-management-api-library-playbook-import.md
   - name: Run
     description: Using the Telos Brain API and MCP to run and interact with a Brain
       — authentication, endpoints, request and response patterns, MCP
@@ -111,6 +113,7 @@ categories:
       - ./run/BRA415-activate-tools-system-tool.md
       - ./run/BRA416-execution-api-users.md
       - ./run/BRA417-openid-connect-provider.md
+      - ./run/BRA418-journals.md
 description: "Telos Brain is a self-learning AI Brain, deployed as
   infrastructure from a brain schema and accessed via API.  It works as a
   standalone AI Agent+Brain, or alongside Agent frameworks.  "

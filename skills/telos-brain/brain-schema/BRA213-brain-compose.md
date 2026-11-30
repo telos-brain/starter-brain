@@ -1,16 +1,16 @@
 ---
 name: Brain Compose Manifest
 code: BRA213
-version: 6
+version: 7
 description: How to author brain-compose.yml — name, models, entities, units of
-  work, variables, checkpoint strategy, and the outbound callback-domain
-  allowlist. Load this when creating or editing the compose file.
+  work, variables, journals, checkpoint strategy, and the outbound
+  callback-domain allowlist. Load this when creating or editing the compose file.
 ---
 
 # Brain Compose Manifest
 
 The compose file is the deploy entry point. Anything not listed under
-`connectors`, `tools`, `skills`, `blueprints`, or `workflows` is not deployed,
+`connectors`, `tools`, `skills`, `blueprints`, `journals`, or `workflows` is not deployed,
 even if the file exists on disk. Playbooks are listed under `playbooks:` by
 snapshot and clone (**BRA219**). A `playbooks/{name}.yml` file in the bundle
 is still deployed when that list omits it, and a path in the list must be
@@ -68,6 +68,11 @@ blueprints:
   - blueprints/product-brain/blueprint.yml
   - blueprints/application/blueprint.yml
 
+# Journals: any path. The code is declared inside the file, not taken from
+# the path. Entries are runtime and are not part of this file. See BRA418.
+journals:
+  - ./memory/run-log.yml
+
 workflows:
   - workflows/review-blueprint.md
 
@@ -102,9 +107,11 @@ Rules:
 - `allowed-callback-domains` is optional (see below) — shared host allowlist for
   async run callbacks and declared-tool webhook URLs.
 - `entities` / `unitsofwork` are optional lists; each item needs `name` + `code`.
-- `connectors`, `tools`, `skills`, `blueprints`, `workflows` are optional lists of
+- `connectors`, `tools`, `skills`, `blueprints`, `journals`, `workflows` are optional lists of
   relative paths. Anything **not listed here is not deployed**, even if the file
-  exists on disk.
+  exists on disk. A journal file declares `code`, `name`, `description`, `scope`
+  (`brain`, `user`, `entity` or `unitofwork`) and `prefix`. The path is not the
+  code. How to write and read entries: **BRA418**.
 - `playbooks` is the optional list of `playbooks/{name}.yml` paths. Snapshot
   and clone write it. A file in the bundle is still deployed when the list
   omits it. A path in the list must be in the bundle. A playbook missing from
