@@ -1,7 +1,7 @@
 ---
 name: "Management API: Importing a playbook from a library brain"
 code: BRA303
-version: 2
+version: 3
 description: How an Admin lists playbooks on live library brains, previews what
   one library playbook would import, and copies it into a destination Brain
   with each connector, skill book, workflow, blueprint, and journal mapped to
@@ -82,10 +82,14 @@ There is no CLI command for these endpoints. Call them over HTTP.
     part of that restore.
 - **Clash on existing:** nothing is copied. The copied playbook nodes are
   rewritten to name the chosen destination resource (`rebound`).
-- **Workflow tools fail closed.** Every name in a new workflow's `tools` and
-  `available-tools` must exist in the destination after the import: this
-  brain's tool definitions plus the tools of connectors being copied as new.
-  Supply a replacement for each one that does not, or the import is `400`.
+- **Workflow tools are copied when missing.** Every name in a new workflow's
+  `tools`, `available-tools`, and `input-tools` must exist after the import.
+  A name this brain does not have is copied from the library tool definition
+  when that definition exists. An active tool with the same name is kept.
+  A definition whose execution block is `workflow:` is copied as that tool,
+  and the workflow it calls is copied too when this brain does not have it.
+  A name with no library definition still needs a replacement, or the import
+  is `400`. Tools of a connector being copied as new come with that connector.
   Replacements rewrite the copied workflow's frontmatter (and any matching
   input-tool names) and the playbook's connection labels.
 - **Validated before writing.** The whole request is checked first. A `400`,
@@ -176,6 +180,9 @@ X-Telos-Api-Key: tbk_...
       "tools": ["xero_list_invoices", "send_reminder"],
       "availableTools": [],
       "existingTools": ["send_reminder"],
+      "importTools": [
+        { "name": "ask_question", "type": "Workflow", "workflowCode": "WF-ASK" }
+      ],
       "existsInBrain": false
     }
   ],
@@ -196,7 +203,8 @@ X-Telos-Api-Key: tbk_...
 | `skillBooks[]` | Skill books. `schemaName` is the skill book code. |
 | `workflows[]` | Workflow and agent nodes that resolve to a live library workflow. `schemaName` is the workflow code. `tools` and `availableTools` come from the live `workflows/{code}.md`. |
 | `existsInBrain` | An active resource with the same name or code is already in the destination brain. Copying it as new is skipped and that one is kept. Choose existing to point the playbook at a different one. |
-| `existingTools` | The workflow's tool names that already exist in the destination brain. Any other name needs a replacement unless a connector copied as new provides it. |
+| `existingTools` | The workflow's tool names that already exist in the destination brain. |
+| `importTools` | Tool definitions this brain does not have and that will be copied with the workflow. `workflowCode` is set when the tool calls a workflow; that workflow is copied too when it is not already here. A name in neither `existingTools` nor `importTools`, and not on a connector copied as new, needs a replacement. |
 | `blueprints[]` | Blueprint nodes that resolve to a live library blueprint. `schemaName` is the blueprint code. `entriesCount` is the entries copied with it. |
 | `journals[]` | Journal nodes that resolve to a live library journal. `schemaName` is the journal code. Notes are not copied. |
 | `skipped[]` | Nodes that stay canvas pictures, with a `reason`. Actions are left out of the preview. |
@@ -291,9 +299,10 @@ Errors use the shared body `{ "error": "..." }` (**BRA301**).
 2. `GET …/library-playbooks/{libraryBrainId}/{name}` for its components.
 3. For each connector, skill book, workflow, blueprint, and journal choose `new` or `existing`.
    Where `existsInBrain` is `true`, `existing` is usually right.
-4. For each new workflow, any name in `tools` or `availableTools` that is not
-   in `existingTools` and not provided by a connector you are copying as new
-   needs a `toolReplacements` entry.
+4. For each new workflow, a name in `importTools` is copied for you. Any other
+   name in `tools` or `availableTools` that is not in `existingTools` and not
+   provided by a connector you are copying as new needs a `toolReplacements`
+   entry.
 5. Pick a destination name that is free. On `409`, choose another name, for
    example `Invoice chasing (2)`, and post again.
 6. After `200`, Connect any imported connectors, then deploy or run Build

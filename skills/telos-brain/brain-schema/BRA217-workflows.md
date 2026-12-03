@@ -1,7 +1,7 @@
 ---
 name: Workflows
 code: BRA217
-version: 18
+version: 20
 description: How to author workflow markdown — frontmatter, types, triggers,
   tools / available-tools, input-tools, LLM execution settings, session
   timeout, external agent deployment, the MCP server URL for a type MCP
@@ -150,9 +150,11 @@ Rules:
 
 A `workflow:` tool starts another workflow in this brain (**BRA214**). Omit
 `execution-mode` and this run waits; the tool result is the child's reply.
-`async` returns at once with `get_mcp_tool_result` instructions, adds that
+`async` returns at once with `manage_tool_call` instructions, adds that
 tool for the rest of this run, and this run may finish while the child is
-still going. `run_workflow` always waits.
+still going. `run_workflow` always waits. A child whose parent chain reaches
+a bot-mode run stays open after a successful turn so it can take another
+message (**BRA403**). A child of a sync or async run still finishes.
 
 ## MCP server URL
 

@@ -1,7 +1,7 @@
 ---
 name: "Execution API: Authentication & Conventions"
 code: BRA401
-version: 6
+version: 7
 description: How to authenticate with the Telos Brain Execution API, how tenancy
   is resolved, the brain identity endpoint, and the common conventions (status
   codes, error format, content types) that apply across all endpoints.
@@ -80,7 +80,7 @@ Does **not** return the API key or organisation id.
 ## Conventions
 
 - **Base URL** — all paths are relative to the brain service host.
-- **Content type** — request and response bodies are JSON (`application/json`), except the sync run endpoint which streams `text/event-stream`, and `POST /transcription` which accepts `multipart/form-data` (see BRA410).
+- **Content type** — request and response bodies are JSON (`application/json`), except the sync run endpoint and a sync `POST /runs/{id}/messages`, which stream `text/event-stream`. A bot run and a bot continuation return JSON. `POST /transcription` accepts `multipart/form-data` (see BRA410).
 - **Tenancy** — implicit; derived from the API key.
 - **Codes vs IDs** — entity types and unit-of-work types are referenced by their stable deploy **code**; instances are referenced by their **id** (GUID).
 - **Errors** — failures return `{ "error": "message" }` with an appropriate status code.
@@ -91,7 +91,7 @@ Does **not** return the API key or organisation id.
 |---|---|
 | `200 OK` | Successful read or idempotent action |
 | `201 Created` | Resource created |
-| `202 Accepted` | Async run queued |
+| `202 Accepted` | Async run queued, bot run queued, or the next bot turn queued |
 | `204 No Content` | Successful delete with an empty body |
 | `400 Bad Request` | Missing/invalid field, or unknown type code |
 | `401 Unauthorized` | Missing or invalid API key |

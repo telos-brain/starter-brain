@@ -1,7 +1,7 @@
 ---
 name: Tool Audit and Approval
 code: BRA218
-version: 4
+version: 6
 description: How an optional audit block on a tool records the call on Pro and
   Enterprise, and how requires-approval pauses the run until a person approves
   or declines. Load this when adding audit config, explaining a paused run, or
@@ -89,7 +89,7 @@ AwaitingInput, or Scheduled.
 
 - A synchronous stream ends. The HTTP connection is not held open.
 - An async run returns without posting the callback and without settling the inbox.
-- MCP `tools/call` returns immediately and leaves the run waiting. An API, system, or outbound MCP tool that requires approval returns a run id and `get_mcp_tool_result` instructions, instead of holding the HTTP call. A workflow tool does the same unless its `execution-mode` is `sync` (**BRA214**): `sync` waits for the child, including through approval. When the polled run is **AwaitingApproval**, `get_mcp_tool_result` says the tool is waiting for approval and will resume once approved. The text "Awaiting approval." is not a finished tool result. If a run was closed with that text, approving or declining reopens it.
+- MCP `tools/call` returns immediately and leaves the run waiting. An API, system, or outbound MCP tool that requires approval returns a run id and `manage_tool_call` instructions, instead of holding the HTTP call. A workflow tool does the same unless its `execution-mode` is `sync` (**BRA214**): `sync` waits for the child, including through approval. When the polled run is **AwaitingApproval**, `manage_tool_call` says the tool is waiting for approval and will resume once approved. The text "Awaiting approval." is not a finished tool result. If a run was closed with that text, approving or declining reopens it.
 - A nested workflow tool that waits parks the child and the parent. Approving the child continues the parent. A nested workflow tool set to `async` does not park the parent: the parent already has the kick-off text and may finish while the child is still waiting for approval.
 - The runs list treats AwaitingApproval as in progress, including the status
   filter. The timeline draws it hollow, the same as AwaitingInput. It is not a
@@ -139,11 +139,12 @@ audited call.
 Resume is queued on that brain's own queue. It does not use the scheduled-run
 queue. A second resume does nothing while the first is still running.
 
-`get_mcp_tool_result` does not treat "Awaiting approval." as the tool's
+`manage_tool_call` does not treat "Awaiting approval." as the tool's
 answer. While the audit is still pending it says the tool is waiting. Once
 the audit is approved it says the tool is now running, and once declined it
 says the run is finishing. The next check returns the tool result, or the
-decline text.
+decline text. That is mode `response`, and the mode when `mode` is omitted.
+Modes `message` and `abort` send text or stop the turn; they are **BRA403**.
 
 ## 6. Audit log
 

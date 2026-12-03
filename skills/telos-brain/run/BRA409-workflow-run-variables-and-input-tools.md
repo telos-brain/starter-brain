@@ -1,12 +1,12 @@
 ---
 name: "Workflow run variables & pre-called input-tools"
 code: BRA409
-version: 5
+version: 7
 description: How harness apps pass string variables into a workflow run via the
-  Execution API, how those values surface as {{input.*}} template tags, and how
-  workflows declare input-tools to call tools automatically at startup using
-  those variables. Companion to BRA403 (run endpoints), BRA204 (input scope),
-  and BRA217 (YAML schema).
+  Execution API, or as X-Telos-Input-* headers on an MCP call. Those values
+  surface as {{input.*}} template tags. Workflows can declare input-tools to
+  call tools automatically at startup using those variables. Companion to
+  BRA403 (run endpoints), BRA204 (input scope), and BRA217 (YAML schema).
 ---
 
 # Workflow run variables & pre-called input-tools
@@ -14,7 +14,8 @@ description: How harness apps pass string variables into a workflow run via the
 This skill is the practical guide for **parameterising a workflow at run time**
 from outside the brain schema:
 
-1. Pass a `variables` map on the Execution API run body.
+1. Pass a `variables` map on the Execution API run body, or the same keys as
+   `X-Telos-Input-{key}` headers on an MCP call.
 2. Read those values in Instructions (and elsewhere) as `{{input.<key>}}`.
 3. Optionally declare `input-tools` so tools run **before** the AI's first turn,
    with parameters filled from those same `{{input.*}}` tags.
@@ -108,6 +109,29 @@ On the async path the same `variables` object is stored on the run before
 execution starts — pass them on the request body only. `callbackUrl` is not a
 variable: when the run finishes, the engine POSTs the result JSON to that URL
 (see **BRA403**).
+
+### MCP calls
+
+An MCP `tools/call` has no `variables` field. Send each input param as its own
+request header. The name is `X-Telos-Input-` plus the same key you would put
+in the API `variables` object. The value is the string.
+
+```http
+POST /mcp
+Authorization: Bearer tbk_…
+X-Telos-Input-topic: Telos Brain Execution API
+X-Telos-Input-seed_question: What is the Execution API used for in one sentence?
+Content-Type: application/json
+```
+
+| Rule | Detail |
+| --- | --- |
+| Same bag | These headers are stored on the run as variables and read as `{{input.<key>}}`, including by nested workflow tools and `input:` bindings |
+| Overlay | A header replaces a membership variable with the same key. Keys the call does not send stay |
+| Ignored | `Authorization`, `X-Telos-Api-Key`, and any header that does not start with `X-Telos-Input-`. A blank value is ignored |
+| Not arguments | A header does not become a tool argument. The model still supplies those |
+| API-key scope | When the call authenticates with an organisation API key, `X-Telos-Input-entity_id`, `X-Telos-Input-unitofwork_id`, and `X-Telos-Input-user_id` also set the run's entity, unit of work, and acting user. Each value is a guid. `user_id` must already be a user of this brain. A value that is not a guid, or a user that is not on this brain, fails the tool call and creates no run. The same three values are still `{{input.*}}` |
+| OAuth | With an OAuth token those three headers stay input params. They do not change the entity, unit of work, or acting user. The token's entity and the member's brain user still decide the scope |
 
 ---
 

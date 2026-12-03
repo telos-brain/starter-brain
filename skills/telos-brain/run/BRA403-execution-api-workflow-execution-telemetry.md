@@ -1,10 +1,11 @@
 ---
 name: "Execution API: Workflow Execution & Telemetry"
 code: BRA403
-version: 29
+version: 31
 description: How to list a brain's workflows (with pending inbox-task counts),
-  run them synchronously (SSE streaming) or asynchronously (fire-and-forget
-  with callback), pass optional run variables for {{input.*}} template tags
+  run them synchronously (SSE streaming), asynchronously (fire-and-forget
+  with callback), or in bot mode (Hangfire turns that stay open on the same
+  run), pass optional run variables for {{input.*}} template tags
   and pre-called input-tools (BRA409), hold a multi-turn chat session against
   a single run, stop an in-flight turn without closing the session
   (POST /runs/{id}/stop), and retrieve run telemetry and unit-of-work telemetry
@@ -14,7 +15,8 @@ description: How to list a brain's workflows (with pending inbox-task counts),
   max_tokens with no retries). Also notes when a Completed, Failed, or
   AwaitingInput run becomes eligible for learning evals (BRA207). A tool that
   requires approval leaves the run AwaitingApproval instead (BRA218). Documents
-  SSRF rules for async callbackUrl (allowed-callback-domains).
+  SSRF rules for callbackUrl (allowed-callback-domains), including the bot
+  callback stored for send_to_user (BRA419).
 ---
 
 # Execution API: Workflow Execution & Telemetry
@@ -55,7 +57,7 @@ Response `200 OK`:
 
 ## Workflow Execution
 
-Workflows are addressed by **code** and resolved to the active workflow within the brain's scope. Both run endpoints share the same execution engine and the same request body.
+Workflows are addressed by **code** and resolved to the active workflow within the brain's scope. The sync, async, and bot run endpoints share the same execution engine and the same request body.
 
 ### Shared request body
 
@@ -83,15 +85,15 @@ All fields are optional:
 | `entityId` | Optional runtime scope. |
 | `unitOfWorkId` | Optional runtime scope for template tags (e.g. `{{#unitOfWork.context}}`). Nothing is hard-coded into the prompt; workflows that need the logs declare those tags in Instructions. |
 | `variables` | Optional string→string map stored on the run and exposed to templates as `{{input.<key>}}`. Omit or leave null for unchanged behaviour. Keys and values are plain strings (no type coercion). See [Run variables](#run-variables-input) and **BRA409**. |
-| `callbackUrl` | Honoured on the async path only. Must be `https` (or `http://localhost` / `http://127.0.0.1` in Development). Subject to the brain's shared outbound host allowlist — see [Async callback SSRF rules](#async-callback-ssrf-rules). |
-| `caller_jwt` | Optional opaque JWT forwarded as `Authorization: Bearer` on outbound calls for connectors with `auth-type: caller-jwt`. Never logged or echoed. Nested `run_workflow` / workflow-tool child runs inherit it. The brain does not validate the token. Clerk JWTs often expire in ~60 seconds — on `/run/async`, tool dispatch may happen after expiry and the downstream API will 401. |
-| `resumeRunId` | **Sync only.** Optional id of a finished chat run whose conversation is copied onto this new run. Ignored on `/run/async`. See [Resume a finished session](#resume-a-finished-session). |
-| `resumeMethod` | **Sync only.** `exclude_tools` (default when `resumeRunId` is set), `all_messages`, or `summary`. Omitted `resumeRunId` starts a fresh run and ignores `resumeMethod`. |
+| `callbackUrl` | Honoured on `/run/async` and `/run/bot`. Ignored on `/run/sync`. Must be `https` (or `http://localhost` / `http://127.0.0.1` in Development). Subject to the brain's shared outbound host allowlist — see [Callback SSRF rules](#callback-ssrf-rules). On async it is the completion webhook. On bot it is stored on the run for `send_to_user` (**BRA419**) and the completion webhook is never posted. |
+| `caller_jwt` | Optional opaque JWT forwarded as `Authorization: Bearer` on outbound calls for connectors with `auth-type: caller-jwt`. Never logged or echoed. Nested `run_workflow` / workflow-tool child runs inherit it. The brain does not validate the token. Clerk JWTs often expire in ~60 seconds — on `/run/async` and `/run/bot`, tool dispatch may happen after expiry and the downstream API will 401. |
+| `resumeRunId` | **Sync and bot.** Optional id of a finished chat run whose conversation is copied onto this new run. Ignored on `/run/async`. See [Resume a finished session](#resume-a-finished-session). |
+| `resumeMethod` | **Sync and bot.** `exclude_tools` (default when `resumeRunId` is set), `all_messages`, or `summary`. Omitted `resumeRunId` starts a fresh run and ignores `resumeMethod`. |
 
 ### Run variables (`variables` → `{{input.*}}`)
 
-Pass caller-defined named strings into a workflow at invocation time. Both sync
-and async endpoints accept the same optional `variables` object.
+Pass caller-defined named strings into a workflow at invocation time. Sync,
+async, and bot endpoints accept the same optional `variables` object.
 
 **What happens**
 
@@ -239,7 +241,7 @@ Content-Type: application/json; charset=utf-8
 
 Delivery is attempted up to three times. A non-success HTTP status or a transport error is retried; a persistent failure is logged and does **not** change the run status. The final attempt is stored on the run as a `role=callback` message (the URL, whether it succeeded, the HTTP status, and the receiver's body or the error when there was no HTTP response). That message is shown on the run and included in telemetry. It is not sent back to the model. If no `callbackUrl` is given, nothing is posted and no callback message is written.
 
-#### Async callback SSRF rules
+#### Callback SSRF rules
 
 Outbound `callbackUrl` delivery is SSRF-hardened (same rules as declared-tool
 `api.path` webhooks — see BRA213):
@@ -250,9 +252,9 @@ Outbound `callbackUrl` delivery is SSRF-hardened (same rules as declared-tool
 | Host allowlist | Optional per-brain list from `brain-compose.yml` `allowed-callback-domains`. When set, the callback host must match an entry exactly (case-insensitive; no wildcards). When omitted, any public host is allowed. |
 | IP blocklist | Always applied after DNS resolution: private, loopback, link-local, and cloud metadata ranges (e.g. `169.254.169.254`) are blocked in all environments. |
 | Redirects | Automatic redirect following is disabled on the callback HTTP client. |
-| Rejection | An unsafe `callbackUrl` marks the run `Failed` and no outbound POST is made. A `SYSTEM_CHANGE` inbox entry (`PROCESSED`) is created with the denied URL, reason, workflow code, and run id. |
+| Rejection | On `/run/async`, an unsafe `callbackUrl` marks the run `Failed` and no outbound POST is made. A `SYSTEM_CHANGE` inbox entry (`PROCESSED`) is created with the denied URL, reason, workflow code, and run id. On `/run/bot`, the same check runs before the run exists: an unsafe URL returns `400` `{ "error": "invalid_callback_url", "message": "The callback URL is not allowed." }` and creates nothing. The client never sees the resolved address. `send_to_user` checks the stored URL again before each POST (**BRA419**). |
 
-Configure harness callback hosts in `brain-compose.yml` before using async runs:
+Configure harness callback hosts in `brain-compose.yml` before using async or bot runs:
 
 ```yaml
 allowed-callback-domains:
@@ -261,9 +263,97 @@ allowed-callback-domains:
 
 ---
 
+## Bot mode
+
+### `POST /workflows/{code}/run/bot`
+
+Starts a run that is queued like async and left open like a sync chat. The call returns as soon as the run is queued. Each turn runs on Hangfire. A successful turn settles `AwaitingInput`, so the same run takes the next user message. There is no SSE stream.
+
+Heartbeat and schedule fields (`max_runs`, `heartbeat_cadence_minutes`, `scheduled_start_utc`) are ignored, the same as `/run/sync`.
+
+`callbackUrl` is optional. When set, it is stored on the run for `send_to_user` (**BRA419**). The async completion webhook is never posted for a bot run. Omit it and the run still starts; `send_to_user` then has nowhere to deliver. An unsafe URL is rejected before the run is created (see [Callback SSRF rules](#callback-ssrf-rules)).
+
+`resumeRunId` follows the same rules as `/run/sync`. The copied history is on this new run, and the first turn runs in the background.
+
+Response `202 Accepted`:
+
+```json
+{
+  "runId": "44291...",
+  "status": "queued"
+}
+```
+
+Enqueue refusals match `/run/async`: `404` when the workflow code does not resolve, `409` when the invocation is refused (rate limit or recursion), `402` when the organisation is out of credit or over a spend limit, and `400` when a supplied entity or unit of work does not resolve. A `userId` that is not a user of this brain is `404` before the run starts.
+
+The run's initiation method is `BotApi`. The admin UI shows that as **Bot**.
+
+After a successful turn the run is `AwaitingInput` with an `expiresDateUtc`, and the caller reads the reply from `GET /runs/{id}/telemetry` (or from a `send_to_user` delivery). A model or tool error settles `Failed`. The HTTP call has already returned, so a long turn keeps running with no client socket. Close the session with `POST /runs/{id}/complete`. Stop the current turn and leave the session open with `POST /runs/{id}/stop`.
+
+### Continuing a bot session
+
+`POST /runs/{id}/messages` uses the same body as a sync continuation. On a bot run the response is `202`, not a stream:
+
+```json
+{
+  "runId": "44291...",
+  "status": "queued"
+}
+```
+
+| Status | When |
+|---|---|
+| `202 Accepted` | The next turn is queued. Body is `{ "runId", "status": "queued" }`. |
+| `404 Not Found` | No run with that id belongs to the brain. |
+| `409` `run_not_continuable` | Status is `Completed` or `Failed`. The same code and message as a closed sync session. |
+| `409` `run_mid_turn` | The in-flight turn has not stored its input yet, or the run is `Scheduled` or `AwaitingApproval`. Send the message again once the turn has started, or after approval. |
+| `500` `turn_not_queued` | The run was claimed but the job could not be queued. The run has been set to `Failed`. Body is `{ "error": "turn_not_queued", "message": "The next turn could not be queued. The run has been failed." }`. |
+
+A message that arrives while the turn is `Queued` or `Running`, once that turn has stored its input, aborts that turn and queues the new one. The run is not failed. Finished tool calls and their results stay. A tool call that had no result is closed with the tool result `Aborted before completion.` An unfinished assistant reply stays on the run for audit, with stop reason `aborted`, and is left out of the next prompt. The replacement turn then runs.
+
+A sync session is unchanged: a message while the turn is `Running` or `Queued` is `409` `run_mid_turn`, and that turn is not aborted.
+
+### Workflow-tool children of a bot
+
+A `RunAsTool` child whose parent chain reaches a bot run settles `AwaitingInput` after a successful turn, so `manage_tool_call` can send it another message later. A child of a sync or async run still settles `Completed`. A child under a bot that is stopped, or whose turn was replaced, does not hand its reply up.
+
+When the child settles, the reply is injected into the first bot ancestor as a user turn:
+
+```text
+<subworkflow_result run_id="{childRunId}" workflow="{code}" status="completed">
+{reply}
+</subworkflow_result>
+```
+
+`status` is `failed` when the child failed, and `awaiting_input` when the child stayed open. A synchronous descendant (it has no Hangfire job of its own) waits while that bot turn is still the one making the call, and is delivered when the turn ends. The wait retries about every 15 seconds for up to 30 minutes, then the message is dropped. An asynchronous child has its own job, so a bot turn that is already running is aborted and replaced, the same way as a new user message.
+
+### `manage_tool_call` modes
+
+The poll is unchanged when `mode` is omitted or `response`. Two further modes start or stop a turn. A workflow caller may address only its own child runs. An MCP caller may address any run in the brain, the same scope as the response poll. See **BRA214** for when the tool appears.
+
+| `mode` | Required | What it does |
+|---|---|---|
+| `response` (default) | `run_id` | Reads the result. Still running, waiting for approval, and the finished reply behave as before (**BRA218**). |
+| `message` | `run_id`, `text` | Sends `text` and starts that run's next turn. A turn already in progress is aborted first, once its input is stored. |
+| `abort` | `run_id` | Stops the current turn and leaves the run open. A run that had already finished reports that and changes nothing. |
+
+`message` stores a user turn:
+
+```text
+<parent_message run_id="{callerRunId}">
+{text}
+</parent_message>
+```
+
+An MCP call has no caller run, so the tag is `<parent_message>` with no `run_id`. The tool result tells the caller to call `manage_tool_call` with that `run_id` to read the reply, abort the run, or send another message. A finished run cannot take a message. A run that is `AwaitingApproval` or `Scheduled` asks the caller to try again later. When the async call was made from a bot, or from a workflow under a bot, the kick-off text says the result will be posted back to the bot and includes the run id.
+
+An unknown `mode` is an error: `'mode' must be response, message or abort.` Arguments that are not JSON stay on the response poll, which reports the bad arguments itself.
+
+---
+
 ## Chat Sessions
 
-A synchronous run is a **chat session**: it is the *same* run for the whole conversation. Each turn appends to that run's message history, and the engine replays that stored stack on every subsequent turn — user text, assistant text, tool calls, and tool results — so the assistant still has the results it already fetched. Compaction is what removes a span: those rows stay stored for audit and the summary takes their place in the prompt. There is no separate session id: the **run id** (from the `run_started` event) *is* the session.
+A synchronous run, and a bot run, is a **chat session**: it is the *same* run for the whole conversation. Each turn appends to that run's message history, and the engine replays that stored stack on every subsequent turn — user text, assistant text, tool calls, and tool results — so the assistant still has the results it already fetched. Compaction is what removes a span: those rows stay stored for audit and the summary takes their place in the prompt. There is no separate session id: the **run id** (from the sync `run_started` event, or from the bot `202` body) *is* the session. Bot turns are queued on Hangfire; the wire format for those continuations is in [Bot mode](#bot-mode). The rest of this section is the sync stream.
 
 **Lifecycle.** A session moves through:
 
@@ -279,7 +369,7 @@ After each successful turn the run settles at `AwaitingInput` (open) with an `ex
 
 ### `POST /runs/{runId}/messages` — continue a session
 
-Posts the next user message to an open session and streams the turn as SSE, in the identical wire format to `/workflows/{code}/run/sync` (including a leading `run_started`). The run reuses its own entity / unit-of-work scope; the only per-turn input is the message.
+Posts the next user message to an open session. A sync session streams the turn as SSE, in the identical wire format to `/workflows/{code}/run/sync` (including a leading `run_started`). A bot session returns `202` and runs the turn on Hangfire — see [Continuing a bot session](#continuing-a-bot-session). The run reuses its own entity / unit-of-work scope; the only per-turn input is the message.
 
 ```json
 {
@@ -291,7 +381,8 @@ Validated before the stream commits, so these are real HTTP statuses:
 
 | Status | When |
 |---|---|
-| `200` (stream) | The session is open (`AwaitingInput`) and the turn is streaming. |
+| `200` (stream) | A sync session is open (`AwaitingInput`) and the turn is streaming. |
+| `202 Accepted` | A bot session queued the next turn. See [Continuing a bot session](#continuing-a-bot-session). |
 | `404 Not Found` | No run with that id belongs to the brain. The body is `{ "error": "No run with id '…' was found." }`. |
 | `409 Conflict` | The run cannot take another message. The body is `{ "error": "<code>", "message": "…" }` **before** any SSE headers. |
 
@@ -308,7 +399,7 @@ A turn started here re-arms the session's `expiresDateUtc` from the moment it fi
 
 ### Resume a finished session
 
-A finished run stays finished. To keep talking, start a new sync run that copies the previous conversation:
+A finished run stays finished. To keep talking, start a new sync or bot run that copies the previous conversation:
 
 ```http
 POST /workflows/{code}/run/sync
@@ -342,7 +433,7 @@ Every method also copies the source run's stored system prompt when it has one. 
 
 Rows already superseded by compaction are not copied. The previous run's workflow instructions are not copied. The previous run's system prompt is copied when it was stored. A source run with no stored system prompt renders the requested workflow's `system-prompt-code` and stores that result.
 
-Client flow: while the session is `AwaitingInput`, keep calling `POST /runs/{runId}/messages`. When that returns `run_not_continuable`, drop the old run id as the session handle and `POST /workflows/{code}/run/sync` with `resumeRunId` set to it. A `Failed` source is resumed the same way as a `Completed` one. An open session is not resumed; continue it instead.
+Client flow: while the session is `AwaitingInput`, keep calling `POST /runs/{runId}/messages`. When that returns `run_not_continuable`, drop the old run id as the session handle and start a new `/run/sync` or `/run/bot` with `resumeRunId` set to it. A `Failed` source is resumed the same way as a `Completed` one. An open session is not resumed; continue it instead.
 
 ### `POST /runs/{runId}/stop` — stop an in-flight turn
 
@@ -364,7 +455,7 @@ Response `200 OK`:
 
 Stopping aborts the in-flight turn, including any model request that is still in progress. Any assistant text already written stays on the run. The session timeout is re-armed from the moment of the stop. A connected SSE stream ends once the turn leaves `Queued` / `Running`.
 
-A client disconnect on `/run/sync` or `/messages` (closed socket) still **fails** the run. Comment keep-alives keep the stream alive through long tool waits; they do not change this contract. If a turn may run longer than the *client* can stay connected, use `/run/async`.
+A client disconnect on `/run/sync` or a sync `/messages` (closed socket) still **fails** the run. Comment keep-alives keep the stream alive through long tool waits; they do not change this contract. If a turn may run longer than the client can stay connected, use `/run/async` for one shot, or `/run/bot` when the same run must take later messages. A bot turn has no socket, so closing the HTTP call does not fail it.
 
 To close the session after stopping, call `POST /runs/{runId}/complete`.
 
@@ -479,7 +570,7 @@ Span attributes:
 | `gen_ai.usage.cache_read_input_tokens` / `cache_creation_input_tokens` | Present only when the provider reports prompt-cache usage |
 | `gen_ai.tool.name` / `gen_ai.tool.call.id` | Present only on tool-call and tool-result turns |
 | `gen_ai.tool.duration_ms` | Wall-clock milliseconds the tool took, on the tool-result turn only. Omitted when the row did not capture a duration. |
-| `telos.callback.url` / `telos.callback.outcome` / `telos.callback.status_code` / `telos.callback.response` | Present on `role=callback` turns written after an async webhook POST. `outcome` is `succeeded` or `failed`. `status_code` is the receiver's HTTP status (omitted when the call produced no HTTP response). `response` is the receiver's body, or the error text when there was no HTTP response. These rows are not sent back to the model. |
+| `telos.callback.url` / `telos.callback.outcome` / `telos.callback.status_code` / `telos.callback.response` | Present on `role=callback` turns written after an async completion webhook or a `send_to_user` POST. `outcome` is `succeeded` or `failed`. `status_code` is the receiver's HTTP status (omitted when the call produced no HTTP response). `response` is the receiver's body, or the error text when there was no HTTP response. These rows are not sent back to the model. The stored bot callback URL itself is not a telemetry field. |
 | `gen_ai.embeddings.count` | Embeddings generated for this turn (usually the assistant tool-call row). Omitted when unused. |
 | `gen_ai.response.finish_reason` | Provider stop reason on assistant turns (`end_turn` \| `tool_use` \| `max_tokens` \| ...) |
 | `gen_ai.request.max_tokens` | The output token cap the attempt ran with; doubles per output-token retry |
@@ -531,8 +622,9 @@ Returns `404 Not Found` if the unit of work does not belong to the brain.
 | Method | Path | Purpose | Success |
 |---|---|---|---|
 | `POST` | `/workflows/{code}/run/sync` | Run workflow, stream SSE, open a chat session | `200` (stream) |
-| `POST` | `/workflows/{code}/run/async` | Queue workflow run | `202` |
-| `POST` | `/runs/{id}/messages` | Continue an open chat session (stream SSE) | `200` (stream) |
+| `POST` | `/workflows/{code}/run/async` | Queue workflow run; POST `callbackUrl` when it finishes | `202` |
+| `POST` | `/workflows/{code}/run/bot` | Queue a bot run that stays open between turns | `202` |
+| `POST` | `/runs/{id}/messages` | Continue an open chat session (sync streams SSE; bot returns JSON) | `200` (stream) or `202` |
 | `POST` | `/runs/{id}/stop` | Stop an in-flight turn and leave the session open | `200` |
 | `POST` | `/runs/{id}/complete` | Close an open chat session | `200` |
 | `GET` | `/runs/{id}/telemetry` | Run telemetry (OTEL GenAI) | `200` |

@@ -1,10 +1,11 @@
 ---
 name: Brain Schema Tools
 code: BRA214
-version: 19
+version: 22
 description: How to author tool groups and tool YAML — caller-facing
   descriptions, api, mcp, system, workflow, and native tools, optional
-  execution-mode (sync or async) on a workflow tool, optional roles, optional
+  execution-mode (sync or async) on a workflow tool, manage_tool_call
+  modes (response, message, abort — BRA403), optional roles, optional
   audit and approval, plus parameters (headers vs query vs body vs path,
   secrets, entity / unit-of-work / user / input bindings, URL path tokens, and
   outbound types). Covers baked JMESPath `query` and caller `query-mode`.
@@ -181,7 +182,8 @@ configuration-as-code files — are documented in BRA203. The inbox system tools
 list / get / update entries and tasks by **reference** (never UUID) — are
 documented in BRA405. Run grading (`set_run_grading`) is documented in BRA406;
 learning-eval authoring that uses it is in BRA207. Image URL transcription
-(`transcribe_image`) is documented in BRA412.
+(`transcribe_image`) is documented in BRA412. Product feedback
+(`send_feedback`) is documented in BRA420.
 
 **Workflow tool** (routes to another workflow in the same brain):
 
@@ -226,24 +228,33 @@ it is unset.
 
 `run_workflow` has no tool file, so this key does not apply. It always waits.
 
-A call that returns immediately puts `get_mcp_tool_result` instructions in the
-tool result. Pass `run_id` as the GUID from that message. Call it again while
-the text says the run is still going. The finished answer is the child's final
-reply. An MCP host may abort a `tools/call` that stays open too long, so
+A call that returns immediately puts `manage_tool_call` instructions in the
+tool result, including the run id. Pass `run_id` as the GUID from that message.
+When the caller is a bot, or a workflow under a bot, the text says the result
+will be posted back to the bot. Every immediate return also says
+`manage_tool_call` can abort the run or send it another message. Call it again
+while the text says the run is still going. The finished answer is the child's
+final reply. An MCP host may abort a `tools/call` that stays open too long, so
 `sync` on a tool exposed through MCP is an override that can hit that limit.
 
 On MCP `tools/call`, that `run_id` is the shell created for the call.
-`tools/list` already includes `get_mcp_tool_result`. The shell stays open
-until the child finishes, and the poll then returns the child's reply.
+`tools/list` already includes `manage_tool_call`. The shell stays open
+until the child finishes, and mode `response` then returns the child's reply.
 
-On a parent workflow, that `run_id` is the child. `get_mcp_tool_result` is
+On a parent workflow, that `run_id` is the child. `manage_tool_call` is
 added for the rest of that run, so the workflow does not declare it. The
 parent may finish while the child is still running. The kick-off text is the
 parent's tool result and is not replaced when the child finishes.
 
+`manage_tool_call` takes an optional `mode`. Omitted, or `response`, reads
+the result. `message` sends `text` to that run and starts its next turn.
+`abort` stops its current turn. A workflow may address only its own child.
+An MCP caller may address any run in that brain. The full contract, including
+bot runs, is **BRA403**. `send_to_user` is **BRA419**.
+
 `requires-approval` still pauses before the child starts (**BRA218**). After
-approval, this setting applies. Public `/run/sync` and `/run/async` are a
-different choice and are unchanged (**BRA403**).
+approval, this setting applies. Public `/run/sync`, `/run/async`, and
+`/run/bot` are a different choice (**BRA403**).
 
 **Example — target workflow Instructions using the param:**
 
@@ -770,7 +781,7 @@ To authenticate via a query parameter instead (a GET endpoint keyed by
 
 The brain runs JMESPath. The API returns the full JSON document. The API does not take the expression, does not evaluate it, and does not treat a blank expression as "return the whole document".
 
-`native`, `system`, and `workflow` tools cannot set `query` or `query-mode`. Deploy rejects those keys. They do not apply to `get_mcp_tool_result`.
+`native`, `system`, and `workflow` tools cannot set `query` or `query-mode`. Deploy rejects those keys. They do not apply to `manage_tool_call`.
 
 Use one of these. Deploy rejects `query` and `query-mode` together.
 
