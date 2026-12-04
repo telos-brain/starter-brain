@@ -1,7 +1,7 @@
 ---
 name: "Execution API: File Transcription"
 code: BRA410
-version: 4
+version: 5
 description: How to extract text from uploaded files via the Execution API
   POST /transcription endpoint — supported types, request shape, response
   envelope, error conditions, PDF page-OCR fallback when text extraction
@@ -48,7 +48,7 @@ Content-Type: application/pdf
 | Constraint | Value |
 |---|---|
 | Form field name | `file` |
-| Max size | 20 MB (`RequestSizeLimit` + multipart body limit) |
+| Max size | 20 MB |
 | Persistence | None — extract and discard |
 
 ### Success response — `200 OK`
@@ -70,10 +70,10 @@ Content-Type: application/pdf
 | Extension | Extraction path |
 |---|---|
 | `.png`, `.jpg`, `.jpeg`, `.webp` | Vision model (Claude or OpenAI) — see [Image model resolution](#image-model-resolution) |
-| `.pdf` | Server-side (PdfPig) first. If extraction fails or returns no text (typical of scanned / image-only PDFs), each page is rendered and sent through the same vision OCR path as images. |
-| `.docx` | Server-side (DocumentFormat.OpenXml) — no AI call |
-| `.xlsx` | Server-side (ClosedXML) — rows as tab-separated text |
-| `.csv`, `.md`, `.markdown` | Plain `StreamReader` — no AI call |
+| `.pdf` | Server-side text extraction first. If extraction fails or returns no text (typical of scanned / image-only PDFs), each page is rendered and sent through the same vision OCR path as images. |
+| `.docx` | Server-side — no AI call |
+| `.xlsx` | Server-side — rows as tab-separated text |
+| `.csv`, `.md`, `.markdown` | Read as plain text — no AI call |
 
 Any other extension returns `400` with an unsupported-type error.
 
@@ -81,7 +81,7 @@ Any other extension returns `400` with an unsupported-type error.
 
 ## Image model resolution
 
-For image uploads the service resolves a vision provider in this order:
+For image uploads the brain resolves a vision provider in this order:
 
 1. **Brain `transcriptionModel`** (set in Brain Settings or via
    `transcription-model` in `brain-compose.yml` — see **BRA213**) when a
@@ -96,7 +96,7 @@ resolution as image uploads and therefore needs a usable key.
 
 ### PDF OCR fallback
 
-When PdfPig throws or returns only whitespace, the service renders each page to
+When PDF text extraction fails or returns only whitespace, each page is rendered to
 a PNG and transcribes it independently. The combined `result` is:
 
 ```
@@ -127,15 +127,15 @@ Failures use the BRA401 error envelope `{ "error": "…" }`.
 
 ---
 
-## Known constraint — Tool Router / declared tools
+## Known constraint — declared tools
 
-The Tool Router's webhook dispatch **cannot inject HTTP headers**. A Brain
+A declared tool **cannot send the brain API key** to this endpoint. A Brain
 cannot call `POST /transcription` via a declared tool definition — the request
 would arrive without `Authorization` and receive `401`. Use this endpoint from
 harness code, CLI scripts, or other callers that can send the brain API key.
 
 In-brain workflows that need text from an **image URL** should call the
-`transcribe_image` system tool (**BRA412**), which loads the image in-process
+`transcribe_image` system tool (**BRA412**), which loads the image itself
 and can take an optional vision prompt. Workflows that need text from uploaded
 files should receive already-transcribed content (e.g. via inbox body) rather
 than calling this HTTP path as a tool.

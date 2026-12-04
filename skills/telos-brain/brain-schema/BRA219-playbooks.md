@@ -1,7 +1,7 @@
 ---
 name: Playbooks
 code: BRA219
-version: 10
+version: 11
 description: File format for playbooks/{name}.yml — path, fields, node types,
   channels, and connections. Load this when writing or editing the YAML. What
   to draw, and why, is BRA221. Playbooks are not executable.
@@ -31,8 +31,8 @@ playbooks/
 - The path is `playbooks/{name}.yml`. No extra folders.
 - `{name}` is kebab-case (`accounts-payable`) and must equal the `name` field.
 - Snapshot and clone list every playbook under `playbooks:` in
-  `brain-compose.yml`. A file in the bundle is still upserted when that list
-  omits it. A path named in the list must be in the bundle.
+  `brain-compose.yml`. A file in the bundle is still created or updated when
+  that list omits it. A path named in the list must be in the bundle.
 - A playbook that is missing from the bundle is left as it is — deploy does not
   delete it.
 - There is no `version`. Each deploy overwrites the playbook with that name.

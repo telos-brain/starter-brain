@@ -1,7 +1,7 @@
 ---
 name: Auto-Building a Brain
 code: BRA211
-version: 3
+version: 4
 description: End-to-end process for auto-building a brain schema from an
   existing application — one entity per tenant, one brain user per user,
   skill-book categories, workflows, tools, connector defaults, Execute API
@@ -278,7 +278,7 @@ Before firing the run:
    `organisationId` set to the tenant's id in the app. Persist the brain
    entity id on the tenant row. Pass that `entityId`.
 2. Ensure the unit of work exists if the run is for a job. Persist
-   `BrainUnitOfWorkId` the same way, then pass `unitOfWorkId`.
+   the brain unit-of-work id the same way, then pass `unitOfWorkId`.
 3. Ensure the brain user exists for the person starting the run, with
    `brainApiKey` set (**BRA416**). Pass that `userId`. A run without `userId`
    cannot inject `userApiKey`.

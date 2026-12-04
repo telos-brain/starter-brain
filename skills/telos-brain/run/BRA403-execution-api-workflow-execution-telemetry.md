@@ -1,10 +1,10 @@
 ---
 name: "Execution API: Workflow Execution & Telemetry"
 code: BRA403
-version: 32
+version: 34
 description: How to list a brain's workflows (with pending inbox-task counts),
   run them synchronously (SSE streaming), asynchronously (fire-and-forget
-  with callback), or in bot mode (Hangfire turns that stay open on the same
+  with callback), or in bot mode (background turns that stay open on the same
   run), pass optional run variables for {{input.*}} template tags
   and pre-called input-tools (BRA409), hold a multi-turn chat session against
   a single run, stop an in-flight turn without closing the session
@@ -84,7 +84,7 @@ All fields are optional:
 | `inputMessage` | The triggering user message. |
 | `entityId` | Optional runtime scope. |
 | `unitOfWorkId` | Optional runtime scope for template tags (e.g. `{{#unitOfWork.context}}`). Nothing is hard-coded into the prompt; workflows that need the logs declare those tags in Instructions. |
-| `variables` | Optional string→string map stored on the run and exposed to templates as `{{input.<key>}}`. Omit or leave null for unchanged behaviour. Keys and values are plain strings (no type coercion). See [Run variables](#run-variables-input) and **BRA409**. |
+| `variables` | Optional string→string map stored on the run and exposed to templates as `{{input.<key>}}`. Omit or leave null for no run variables. Keys and values are plain strings (no type coercion). See [Run variables](#run-variables-input) and **BRA409**. |
 | `callbackUrl` | Honoured on `/run/async` and `/run/bot`. Ignored on `/run/sync`. Must be `https` (or `http://localhost` / `http://127.0.0.1` in Development). Subject to the brain's shared outbound host allowlist — see [Callback SSRF rules](#callback-ssrf-rules). On async it is the completion webhook. On bot it is stored on the run for `send_to_user` (**BRA419**) and the completion webhook is never posted. |
 | `caller_jwt` | Optional opaque JWT forwarded as `Authorization: Bearer` on outbound calls for connectors with `auth-type: caller-jwt`. Never logged or echoed. Nested `run_workflow` / workflow-tool child runs inherit it. The brain does not validate the token. Clerk JWTs often expire in ~60 seconds — on `/run/async` and `/run/bot`, tool dispatch may happen after expiry and the downstream API will 401. |
 | `resumeRunId` | **Sync and bot.** Optional id of a finished chat run whose conversation is copied onto this new run. Ignored on `/run/async`. See [Resume a finished session](#resume-a-finished-session). |
@@ -102,11 +102,11 @@ async, and bot endpoints accept the same optional `variables` object.
    Instructions, system prompts, tool response markdown, and `input-tools`
    parameter mappings (see **BRA217** / **BRA409**). The rendered system
    prompt is stored on the run's first turn. Later turns of that run, and a
-   sync resume that copies the row, send the stored text.
+   sync resume that copies that prompt, send the stored text.
 3. Nested `run_workflow` / workflow-tool child runs inherit the parent's
    variables automatically.
 4. Missing keys render blank (never an error). Omitting `variables` leaves
-   the run with no variables — fully backward-compatible.
+   the run with no variables.
 
 **Example — sync with variables**
 
@@ -169,7 +169,7 @@ Connection: keep-alive
 X-Accel-Buffering: no
 ```
 
-While a turn is running, the server writes SSE **comment** keep-alives (`: keepalive`) every 15 seconds whenever no progress event has been sent. Comments are not `data:` events and must be ignored. They keep the HTTP connection active so Azure (and other proxies) do not close an idle SSE stream during a long tool call. A real client disconnect still fails the run.
+While a turn is running, the server writes SSE **comment** keep-alives (`: keepalive`) every 15 seconds whenever no progress event has been sent. Comments are not `data:` events and must be ignored. They keep the HTTP connection active so proxies do not close an idle SSE stream during a long tool call. A real client disconnect still fails the run.
 
 Event stream:
 
@@ -198,7 +198,7 @@ Progress events are emitted **while the turn is running** so a harness chat UI c
 | `error` | Terminal failure | `message` |
 | `done` | Always last | — |
 
-On Claude, `thinking` and `text` deltas are the provider's own tokens as they are generated. `tool_call` / `tool_result` still fire around tool dispatch. Non-streaming providers keep the previous behaviour (thinking as one blob after the call; reply text chunked at the end).
+On Claude, `thinking` and `text` deltas are the provider's own tokens as they are generated. `tool_call` / `tool_result` still fire around tool dispatch. On non-streaming providers, thinking arrives as one blob after the call and the reply text is chunked at the end.
 
 On failure, a terminal error event precedes `done`:
 
@@ -211,7 +211,7 @@ data: {"type": "done"}
 
 ### `POST /workflows/{code}/run/async` — asynchronous (fire-and-forget)
 
-Creates the run at status `Queued`, enqueues a background job, and returns immediately.
+Creates the run at status `Queued`, queues it to run in the background, and returns immediately.
 
 Response `202 Accepted`:
 
@@ -239,7 +239,7 @@ Content-Type: application/json; charset=utf-8
 
 `status` is `complete` or `failed`. `response` is the assembled final assistant text: the same text the sync path streams as `text` deltas, or the error message when the run fails. It is JSON `null` when the run produced no reply. Quotes, backslashes and newlines inside `response` are JSON-escaped so the body stays valid.
 
-Delivery is attempted up to three times. A non-success HTTP status or a transport error is retried; a persistent failure is logged and does **not** change the run status. The final attempt is stored on the run as a `role=callback` message (the URL, whether it succeeded, the HTTP status, and the receiver's body or the error when there was no HTTP response). That message is shown on the run and included in telemetry. It is not sent back to the model. If no `callbackUrl` is given, nothing is posted and no callback message is written.
+Delivery is attempted up to three times. A non-success HTTP status or a transport error is retried; a persistent failure does **not** change the run status. The final attempt is stored on the run as a `role=callback` message (the URL, whether it succeeded, the HTTP status, and the receiver's body or the error when there was no HTTP response). That message is shown on the run and included in telemetry. It is not sent back to the model. If no `callbackUrl` is given, nothing is posted and no callback message is written.
 
 #### Callback SSRF rules
 
@@ -251,7 +251,7 @@ Outbound `callbackUrl` delivery is SSRF-hardened (same rules as declared-tool
 | Scheme | `https` required. In Development only, `http://localhost` and `http://127.0.0.1` (any port) are also allowed. |
 | Host allowlist | Optional per-brain list from `brain-compose.yml` `allowed-callback-domains`. When set, the callback host must match an entry exactly (case-insensitive; no wildcards). When omitted, any public host is allowed. |
 | IP blocklist | Always applied after DNS resolution: private, loopback, link-local, and cloud metadata ranges (e.g. `169.254.169.254`) are blocked in all environments. |
-| Redirects | Automatic redirect following is disabled on the callback HTTP client. |
+| Redirects | Redirects are not followed. |
 | Rejection | On `/run/async`, an unsafe `callbackUrl` marks the run `Failed` and no outbound POST is made. A `SYSTEM_CHANGE` inbox entry (`PROCESSED`) is created with the denied URL, reason, workflow code, and run id. On `/run/bot`, the same check runs before the run exists: an unsafe URL returns `400` `{ "error": "invalid_callback_url", "message": "The callback URL is not allowed." }` and creates nothing. The client never sees the resolved address. `send_to_user` checks the stored URL again before each POST (**BRA419**). |
 
 Configure harness callback hosts in `brain-compose.yml` before using async or bot runs:
@@ -265,11 +265,11 @@ allowed-callback-domains:
 
 ## Bot mode
 
-How to shape the conversation, the async task, and the app UI, and how to resume after the session times out, is **BRA421**. This section is the HTTP contract.
+How to shape the conversation, the async task, and the app UI, and how to resume after the session times out, is **BRA421**. A bot run can wake this same run later with `set_reminder` (**BRA422**). Sync and async runs cannot. This section is the HTTP contract.
 
 ### `POST /workflows/{code}/run/bot`
 
-Starts a run that is queued like async and left open like a sync chat. The call returns as soon as the run is queued. Each turn runs on Hangfire. A successful turn settles `AwaitingInput`, so the same run takes the next user message. There is no SSE stream.
+Starts a run that is queued like async and left open like a sync chat. The call returns as soon as the run is queued. Each turn runs in the background. A successful turn settles `AwaitingInput`, so the same run takes the next user message. There is no SSE stream.
 
 Heartbeat and schedule fields (`max_runs`, `heartbeat_cadence_minutes`, `scheduled_start_utc`) are ignored, the same as `/run/sync`.
 
@@ -309,7 +309,7 @@ After a successful turn the run is `AwaitingInput` with an `expiresDateUtc`, and
 | `404 Not Found` | No run with that id belongs to the brain. |
 | `409` `run_not_continuable` | Status is `Completed` or `Failed`. The same code and message as a closed sync session. |
 | `409` `run_mid_turn` | The in-flight turn has not stored its input yet, or the run is `Scheduled` or `AwaitingApproval`. Send the message again once the turn has started, or after approval. |
-| `500` `turn_not_queued` | The run was claimed but the job could not be queued. The run has been set to `Failed`. Body is `{ "error": "turn_not_queued", "message": "The next turn could not be queued. The run has been failed." }`. |
+| `500` `turn_not_queued` | The run accepted the message but the next turn could not be queued. The run has been set to `Failed`. Body is `{ "error": "turn_not_queued", "message": "The next turn could not be queued. The run has been failed." }`. |
 
 A message that arrives while the turn is `Queued` or `Running`, once that turn has stored its input, aborts that turn and queues the new one. The run is not failed. Finished tool calls and their results stay. A tool call that had no result is closed with the tool result `Aborted before completion.` An unfinished assistant reply stays on the run for audit, with stop reason `aborted`, and is left out of the next prompt. The replacement turn then runs.
 
@@ -317,7 +317,7 @@ A sync session is unchanged: a message while the turn is `Running` or `Queued` i
 
 ### Workflow-tool children of a bot
 
-A `RunAsTool` child whose parent chain reaches a bot run settles `AwaitingInput` after a successful turn, so `manage_tool_call` can send it another message later. A child of a sync or async run still settles `Completed`. A child under a bot that is stopped, or whose turn was replaced, does not hand its reply up.
+A workflow-tool child run whose parent chain reaches a bot run settles `AwaitingInput` after a successful turn, so `manage_tool_call` can send it another message later. A child of a sync or async run still settles `Completed`. A child under a bot that is stopped, or whose turn was replaced, does not hand its reply up.
 
 When the child settles, the reply is injected into the first bot ancestor as a user turn:
 
@@ -327,7 +327,7 @@ When the child settles, the reply is injected into the first bot ancestor as a u
 </subworkflow_result>
 ```
 
-`status` is `failed` when the child failed, and `awaiting_input` when the child stayed open. A synchronous descendant (it has no Hangfire job of its own) waits while that bot turn is still the one making the call, and is delivered when the turn ends. The wait retries about every 15 seconds for up to 30 minutes, then the message is dropped. An asynchronous child has its own job, so a bot turn that is already running is aborted and replaced, the same way as a new user message.
+`status` is `failed` when the child failed, and `awaiting_input` when the child stayed open. A synchronous descendant (one that is not running in the background) waits while that bot turn is still the one making the call, and is delivered when the turn ends. The wait retries about every 15 seconds for up to 30 minutes, then the message is dropped. An asynchronous child runs in the background, so a bot turn that is already running is aborted and replaced, the same way as a new user message.
 
 ### `manage_tool_call` modes
 
@@ -355,7 +355,7 @@ An unknown `mode` is an error: `'mode' must be response, message or abort.` Argu
 
 ## Chat Sessions
 
-A synchronous run, and a bot run, is a **chat session**: it is the *same* run for the whole conversation. Each turn appends to that run's message history, and the engine replays that stored stack on every subsequent turn — user text, assistant text, tool calls, and tool results — so the assistant still has the results it already fetched. Compaction is what removes a span: those rows stay stored for audit and the summary takes their place in the prompt. There is no separate session id: the **run id** (from the sync `run_started` event, or from the bot `202` body) *is* the session. Bot turns are queued on Hangfire; the wire format for those continuations is in [Bot mode](#bot-mode). The rest of this section is the sync stream.
+A synchronous run, and a bot run, is a **chat session**: it is the *same* run for the whole conversation. Each turn appends to that run's message history, and the engine replays that stored stack on every subsequent turn — user text, assistant text, tool calls, and tool results — so the assistant still has the results it already fetched. Compaction is what removes a span: those messages stay on the run for audit and the summary takes their place in the prompt. There is no separate session id: the **run id** (from the sync `run_started` event, or from the bot `202` body) *is* the session. Bot turns run in the background; the wire format for those continuations is in [Bot mode](#bot-mode). The rest of this section is the sync stream.
 
 **Lifecycle.** A session moves through:
 
@@ -367,11 +367,11 @@ Running  →  AwaitingInput  ⇄  Running (next turn)  →  Completed
 
 After each successful turn the run settles at `AwaitingInput` (open) with an `expiresDateUtc`. It is closed to `Completed` when you call `complete`, or automatically when its inactivity timeout passes (see [Session timeout](#session-timeout)). Manual **Run eval** can target a `Completed`, `Failed`, or `AwaitingInput` run (BRA207). Automatic evals still fire on `Completed`.
 
-**Cost and billing.** Each turn (including a sync call that leaves the run `AwaitingInput`) recalculates the run's LLM cost from its messages. OpenRouter turns that stored provider-billed `usage.cost` on every token-bearing message use that sum; otherwise cost is tokens × the organisation price for the run's model (OpenRouter: provider `openrouter` and the catalogue id). `telosbrain/…` is priced by Telos at **2×** the official list rate and debited from organisation brain credit. Do not add your own price row for it. Daily time-based charges include open sessions: the night job bills the unbilled runtime and records it as billed, so a chat that stays open is charged that day and a later continuation only bills the new remainder.
+**Cost and billing.** Each turn (including a sync call that leaves the run `AwaitingInput`) recalculates the run's LLM cost from its messages. OpenRouter turns that stored provider-billed `usage.cost` on every token-bearing message use that sum; otherwise cost is tokens × the organisation price for the run's model (OpenRouter: provider `openrouter` and the catalogue id). `telosbrain/…` is priced by Telos at **2×** the official list rate and debited from organisation brain credit. Do not add your own price row for it. Daily time-based charges include open sessions: a nightly charge bills the runtime not yet billed, so a chat that stays open is charged that day and a later continuation only bills the new remainder.
 
 ### `POST /runs/{runId}/messages` — continue a session
 
-Posts the next user message to an open session. A sync session streams the turn as SSE, in the identical wire format to `/workflows/{code}/run/sync` (including a leading `run_started`). A bot session returns `202` and runs the turn on Hangfire — see [Continuing a bot session](#continuing-a-bot-session). The run reuses its own entity / unit-of-work scope; the only per-turn input is the message.
+Posts the next user message to an open session. A sync session streams the turn as SSE, in the identical wire format to `/workflows/{code}/run/sync` (including a leading `run_started`). A bot session returns `202` and runs the turn in the background — see [Continuing a bot session](#continuing-a-bot-session). The run reuses its own entity / unit-of-work scope; the only per-turn input is the message.
 
 ```json
 {
@@ -414,7 +414,7 @@ Content-Type: application/json
 }
 ```
 
-`resumeMethod` defaults to `exclude_tools` when `resumeRunId` is set and the method is omitted. Omit `resumeRunId` — or send it empty — and the call starts a fresh run with no copied history, even if `resumeMethod` is present. That is the request existing clients already send. The new run uses the **requested** workflow's instructions. Its system prompt is the rendered text stored on the source run when that run has one; otherwise `system-prompt-code` on the requested workflow is rendered and stored. Those instructions are stored before the copied messages. The new input follows the copied history. Entity, unit of work, inbox entry, variables, and `caller_jwt` come from this request only. The new run is not recorded as a child of another run.
+`resumeMethod` defaults to `exclude_tools` when `resumeRunId` is set and the method is omitted. Omit `resumeRunId` — or send it empty — and the call starts a fresh run with no copied history, even if `resumeMethod` is present. The new run uses the **requested** workflow's instructions. Its system prompt is the rendered text stored on the source run when that run has one; otherwise `system-prompt-code` on the requested workflow is rendered and stored. Those instructions are stored before the copied messages. The new input follows the copied history. Entity, unit of work, inbox entry, variables, and `caller_jwt` come from this request only. The new run is not recorded as a child of another run.
 
 | Source status | Result |
 |---|---|
@@ -422,18 +422,18 @@ Content-Type: application/json
 | `AwaitingInput` | `409` `{ "error": "run_still_open", "message": "This session is still open. Continue it with POST /runs/{id}/messages." }` |
 | `Running`, `Queued`, or `Scheduled` | `409` `{ "error": "run_mid_turn", "message": "This session has a turn in progress." }` |
 | Unknown id, or another brain | `404` `{ "error": "No run with id '…' was found." }` |
-| `resumeRunId` omitted or empty | Fresh run. `resumeMethod` is ignored. Same path as a request that predates resume. |
+| `resumeRunId` omitted or empty | Fresh run. `resumeMethod` is ignored. Same as a request with no resume fields. |
 | Unknown `resumeMethod` when `resumeRunId` is set | `400` `{ "error": "invalid_resume_method", "message": "resumeMethod must be exclude_tools, all_messages, or summary." }` |
 
 | `resumeMethod` | What is copied |
 |---|---|
 | `exclude_tools` (default) | Every conversational user message and every assistant text message. Tool calls are kept, including their arguments. Each tool result is replaced with `[Cleared by context management]`, the same shape as Anthropic `clear_tool_uses_20250919`: the model can see that it made the call and that the result was removed. Thinking and failed attempts are dropped. Compaction summaries are kept as `<context_summary>`. Later turns replay this shape. |
-| `all_messages` | Active `user`, `assistant`, `tool`, and `compaction` rows, including tool name and tool-call id. Later turns keep replaying those tool calls and results until compaction removes that span. |
-| `summary` | The brain's `COMPACTION` workflow summarises the whole previous transcript. The summary is stored as a `compaction` message on the **new** run. The previous run is not modified (`CompactedAtUtc` is not set). If there is no COMPACTION workflow, or summarisation fails after one retry, the call returns `400` `{ "error": "resume_summary_failed", "message": "The previous session could not be summarised." }` and no chat run is created. Compaction cost sits on the nested COMPACTION run. |
+| `all_messages` | Active `user`, `assistant`, `tool`, and `compaction` messages, including tool name and tool-call id. Later turns keep replaying those tool calls and results until compaction removes that span. |
+| `summary` | The brain's `COMPACTION` workflow summarises the whole previous transcript. The summary is stored as a `compaction` message on the **new** run. The previous run is not modified. If there is no COMPACTION workflow, or summarisation fails after one retry, the call returns `400` `{ "error": "resume_summary_failed", "message": "The previous session could not be summarised." }` and no chat run is created. Compaction cost sits on the nested COMPACTION run. |
 
-Every method also copies the source run's stored system prompt when it has one. The summary still replaces the transcript; the system prompt row is copied as well.
+Every method also copies the source run's stored system prompt when it has one. The summary still replaces the transcript; the system prompt is copied as well.
 
-Rows already superseded by compaction are not copied. The previous run's workflow instructions are not copied. The previous run's system prompt is copied when it was stored. A source run with no stored system prompt renders the requested workflow's `system-prompt-code` and stores that result.
+Messages already superseded by compaction are not copied. The previous run's workflow instructions are not copied. The previous run's system prompt is copied when it was stored. A source run with no stored system prompt renders the requested workflow's `system-prompt-code` and stores that result.
 
 Client flow: while the session is `AwaitingInput`, keep calling `POST /runs/{runId}/messages`. When that returns `run_not_continuable`, drop the old run id as the session handle and start a new `/run/sync` or `/run/bot` with `resumeRunId` set to it. A `Failed` source is resumed the same way as a `Completed` one. An open session is not resumed; continue it instead.
 
@@ -465,8 +465,8 @@ To close the session after stopping, call `POST /runs/{runId}/complete`.
 
 Closes an open session, transitioning it to `Completed` so it becomes eligible for
 learning evaluation (**BRA207**). If the brain has a `type: EVAL` workflow
-whose `workflowrun:complete` trigger carries a learning-mode qualifier
-(BRA351), an eval is enqueued automatically. Omit the trigger (or leave it
+whose `workflowrun:complete` trigger carries a learning-mode qualifier,
+an eval is enqueued automatically. Omit the trigger (or leave it
 unqualified) for manual-only — use the admin UI **Run eval** button on the
 run detail page (or `POST /brains/{instance}/runs/{runId}/eval` on the
 Management API). The button is type-based and ignores the trigger.
@@ -544,7 +544,7 @@ Resource / totals extensions (Telos-specific, alongside GenAI semantic conventio
 | Attribute | Notes |
 |---|---|
 | `gen_ai.request.model` | Fully-qualified model the run executed against (`provider/model`) |
-| `gen_ai.system_instructions` | Rendered system prompt stored on the run, and only when that text was sent as the provider system message. A JSON array of parts, `[{ "type": "text", "content": "<rendered text>" }]`. Omitted when the run has no system row. A workflow with no `system-prompt-code` sends no system message on any provider, including a local runner; its instructions stay the first user message. Not also emitted as a span. The system prompt is a message on the run and is deleted with the other messages once the run's retention date has passed. |
+| `gen_ai.system_instructions` | Rendered system prompt stored on the run, and only when that text was sent as the provider system message. A JSON array of parts, `[{ "type": "text", "content": "<rendered text>" }]`. Omitted when the run has no stored system prompt. A workflow with no `system-prompt-code` sends no system message on any provider, including a local runner; its instructions stay the first user message. Not also emitted as a span. The system prompt is a message on the run and is deleted with the other messages once the run's retention date has passed. |
 | `gen_ai.embeddings.count` | Embeddings generated in the run (always present on `totals`). OTEL standardises `gen_ai.embeddings.dimension.count` (vector size) only; this is the count of embeddings produced. |
 | `cacheRatePercent` | Whole percent: cache reads / (uncached input + cache reads + cache writes). Null when all three are zero. |
 | `gen_ai.request.temperature` | Workflow sampling temperature. Omitted when the workflow does not set one, so the provider default is not reported as `0` or `null`. `0` is included when the workflow set it. Read from the current workflow, the same way as thinking mode. |
@@ -571,9 +571,9 @@ Span attributes:
 | `gen_ai.usage.input_tokens` / `output_tokens` | Per-turn token counts |
 | `gen_ai.usage.cache_read_input_tokens` / `cache_creation_input_tokens` | Present only when the provider reports prompt-cache usage |
 | `gen_ai.tool.name` / `gen_ai.tool.call.id` | Present only on tool-call and tool-result turns |
-| `gen_ai.tool.duration_ms` | Wall-clock milliseconds the tool took, on the tool-result turn only. Omitted when the row did not capture a duration. |
-| `telos.callback.url` / `telos.callback.outcome` / `telos.callback.status_code` / `telos.callback.response` | Present on `role=callback` turns written after an async completion webhook or a `send_to_user` POST. `outcome` is `succeeded` or `failed`. `status_code` is the receiver's HTTP status (omitted when the call produced no HTTP response). `response` is the receiver's body, or the error text when there was no HTTP response. These rows are not sent back to the model. The stored bot callback URL itself is not a telemetry field. |
-| `gen_ai.embeddings.count` | Embeddings generated for this turn (usually the assistant tool-call row). Omitted when unused. |
+| `gen_ai.tool.duration_ms` | Wall-clock milliseconds the tool took, on the tool-result turn only. Omitted when no duration was captured. |
+| `telos.callback.url` / `telos.callback.outcome` / `telos.callback.status_code` / `telos.callback.response` | Present on `role=callback` turns written after an async completion webhook or a `send_to_user` POST. `outcome` is `succeeded` or `failed`. `status_code` is the receiver's HTTP status (omitted when the call produced no HTTP response). `response` is the receiver's body, or the error text when there was no HTTP response. These messages are not sent back to the model. The stored bot callback URL itself is not a telemetry field. |
+| `gen_ai.embeddings.count` | Embeddings generated for this turn (usually the assistant tool-call turn). Omitted when unused. |
 | `gen_ai.response.finish_reason` | Provider stop reason on assistant turns (`end_turn` \| `tool_use` \| `max_tokens` \| ...) |
 | `gen_ai.request.max_tokens` | The output token cap the attempt ran with; doubles per output-token retry |
 | `error.message` | Present only on a failed / truncated assistant attempt |

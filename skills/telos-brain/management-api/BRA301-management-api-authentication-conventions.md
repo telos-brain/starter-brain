@@ -1,7 +1,7 @@
 ---
 name: "Management API: Authentication, Conventions & Signup"
 code: BRA301
-version: 2
+version: 3
 description: How to authenticate with the Telos Brain Management API, the
   common conventions that apply across deploy-plane endpoints, and the public
   organisation signup endpoint (POST /organisations/signup) used for
@@ -12,7 +12,7 @@ description: How to authenticate with the Telos Brain Management API, the
 
 The Management API is the deploy and admin plane of Telos Brain. It is entirely
 separate from the Execution API (the runtime surface used by harnesses) —
-different middleware, different credentials, different routes. See **BRA401**
+different credentials, different routes. See **BRA401**
 for the Execution API contract.
 
 | | Management API | Execution API |
@@ -137,7 +137,7 @@ Content-Type: application/json
 
 ### What happens on success
 
-1. A new organisation is created with `Status = Pending` and a unique `Code`
+1. A new organisation is created with status **Pending** and a unique code
    slug derived from the account name.
 2. A 1-year Admin organisation API key is minted and returned in plaintext.
 3. A Clerk invitation is sent to `email` / `personName`. If Clerk is
@@ -151,7 +151,7 @@ organisation and key.
 
 A Pending organisation is suspended: it has **zero effective credit** and does
 **not** receive the $10 welcome credit at creation time. The API key is live,
-but workflow runs are rejected by the credit gate.
+but workflow runs are rejected because the organisation has no credit.
 
 When the invited user accepts the Clerk invite and makes their first
 authenticated Management API request (Clerk session — not the organisation API

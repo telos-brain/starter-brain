@@ -1,7 +1,7 @@
 ---
 name: Schema System Tools
 code: BRA203
-version: 12
+version: 14
 description: The in-brain system tools that let a running brain inspect, edit,
   and create its own configuration-as-code schema — list_schema_files,
   search_schema_files, get_schema_file, update_schema_file, create_skill and
@@ -34,7 +34,7 @@ run inside the brain — no webhook URL, MCP server or API key is involved.
 
 This skill declares those tools in its own frontmatter `tools:` list
 (BRA215). When a workflow keeps them under `available-tools` and the agent
-calls `get_skill` for `BRA203`, matching tools are promoted into the run's Claude
+calls `get_skill` for `BRA203`, matching tools are promoted into the run's tool
 declarations for the rest of that run — see `WF-SKILL-UPDATE` for the wiring.
 
 ---
@@ -48,7 +48,7 @@ declarations for the rest of that run — see `WF-SKILL-UPDATE` for the wiring.
 | **`get_schema_file`** | Read the full canonical content (YAML or markdown) of one file. | `path` | file content |
 | **`update_schema_file`** | Apply a targeted string-replace edit to one file and persist it. | `path`, `str_replace_old`, `str_replace_new` | success / error |
 | **`create_skill`** | Create a skill in a SkillBook category with an auto-assigned code. | `skillbook_code`, `category_title`, `title`, `description`, `content` | new skill code / error |
-| **`create_schema_file`** | Create any supported schema file via the deploy parse/persist path. | `path`, `content` | confirmation (path + generated manifests wired) / error |
+| **`create_schema_file`** | Create any supported schema file, validated the same way as a deploy. | `path`, `content` | confirmation (path + generated manifests wired) / error |
 
 The intended flow for edits is **list/search → get → update**: discover a path,
 read the file to copy the exact text, then edit it. For creates, prefer
@@ -112,9 +112,9 @@ Requires `path`, `str_replace_old` and `str_replace_new`.
   replacement is applied to the original content so formatting is preserved.
 - `str_replace_new` is the replacement text. Supply an **empty string to delete**
   the matched text (the key must still be present).
-- On success the file is persisted through the brain's normal deploy path, which
+- On success the file is saved and applied as a deploy would, which
   **bumps the file's version automatically** — no manual version bump is needed.
-  Playbooks have no version; the edit upserts `playbooks/{name}.yml` in place
+  Playbooks have no version; the edit updates `playbooks/{name}.yml` in place
   (**BRA219**).
 - The generated `brain-compose.yml` manifest **cannot** be edited this way.
 
@@ -241,8 +241,8 @@ error-markdown: |
 
 ## Safety and scope
 
-- **Brain-scoped, always.** The brain the run belongs to is injected by the
-  harness; it is never a tool parameter. Files from other brains are never
+- **Brain-scoped, always.** The tools always act on the brain the run belongs
+  to; it is never a tool parameter. Files from other brains are never
   listed, read, edited or created.
 - **Exact-one-match edits.** `update_schema_file` refuses zero-match and
   multi-match edits, so an edit can never silently hit the wrong text.
@@ -251,5 +251,5 @@ error-markdown: |
   `blueprints/*/blueprint.yml`) are rejected by both `update_schema_file` and
   `create_schema_file`. Creating the leaf file wires the manifest.
 - **Create via dedicated tools.** Prefer `create_skill` / `create_schema_file`.
-  The older empty-`str_replace_old` workaround on `update_schema_file` is a
-  fallback only for types those tools do not cover.
+  Calling `update_schema_file` with an empty `str_replace_old` is a fallback
+  only for types those tools do not cover.

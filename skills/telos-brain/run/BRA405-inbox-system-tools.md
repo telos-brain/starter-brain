@@ -1,7 +1,7 @@
 ---
 name: Inbox System Tools
 code: BRA405
-version: 17
+version: 18
 description: The in-brain system tools for operating the learning-signal inbox
   — create_inbox_entry, create_inbox_cluster, list_inbox_entries,
   get_inbox_entry, update_inbox_entry, list_inbox_tasks, add_inbox_task and
@@ -24,8 +24,8 @@ tools:
 
 # Inbox System Tools
 
-BRA404 covers the **Execution API** HTTP surface for inbox intake (paths still
-use Guids). This skill covers the complementary **AI-facing system tools**: a
+BRA404 covers the **Execution API** HTTP surface for inbox intake (paths
+use GUIDs). This skill covers the complementary **AI-facing system tools**: a
 running brain creating, listing, reading and updating its own inbox entries and
 tasks — no webhook URL or API key.
 
@@ -74,7 +74,7 @@ Intended flows:
 | `create_inbox_entry` | `title`, `body`, `routing_type` | Required |
 | `create_inbox_entry` | `source` | Optional producing-system label. Defaults to `agent` when omitted |
 | `create_inbox_entry` | `weight` | Optional positive integer. Defaults to 1 when omitted |
-| `create_inbox_entry` | `workflow_name`, `entity_name`, `unit_of_work_name` | Optional source-context labels for triage grouping (BRA323) |
+| `create_inbox_entry` | `workflow_name`, `entity_name`, `unit_of_work_name` | Optional source-context labels for triage grouping |
 | `create_inbox_cluster` | `inbox_entry_references` | Required; comma-separated, at least two |
 | `create_inbox_cluster` | `cluster_title`, `cluster_description` | Required |
 | `list_inbox_entries` | `status`, `routing_type`, `count` | All optional; see below |
@@ -119,7 +119,7 @@ Do not invent values.
 
 The tool also stores the calling run's entity id and unit-of-work id. Those
 ids are not parameters, and they are not derived from `entity_name`. A name is
-only a label. If the calling run has no entity id, the entry's id stays empty.
+only a label. If the calling run has no entity, the entry has none either.
 A later task with `scope: inherit-entry` then stays brain-scoped (BRA217 §3b).
 Passing `entity_name: Security` does not attach the entry to an entity called
 Security.
@@ -169,7 +169,7 @@ Optional filters:
 | `count` | Maximum rows after sort; defaults to `50` when omitted or not a positive integer |
 
 Sorted by **Weight** descending, then **Date** descending. Clustered source
-entries (`ClusterId` set) are omitted from the default open list — they have
+entries (those already in a cluster) are omitted from the default open list — they have
 been absorbed. Returns a count line (`N inbox entries` or
 `N inbox entries (showing M)`) then CSV:
 
@@ -197,8 +197,8 @@ overwritten.
 previous body yourself when consolidating history — the tool does not keep a
 revision log.
 
-`weight` is an optional absolute positive integer (1 or greater). It is written
-to this entry's `Weight` before the tool returns, so a following
+`weight` is an optional absolute positive integer (1 or greater). It is saved
+on this entry before the tool returns, so a following
 `add_inbox_task` reads the new value at stage 2. Omit `weight` to leave the
 stored weight unchanged. The confirmation states the weight that was saved.
 Cluster weight is the sum of source weights taken when the cluster was created
@@ -282,7 +282,7 @@ parameters:
 
 ## Safety and scope
 
-- **Brain-scoped, always.** The harness injects the brain; it is never a
+- **Brain-scoped, always.** The tools act on the run's brain; it is never a
   parameter. Cross-brain references read as not found.
 - **References only.** Agents must copy `Reference` values from list/get /
   create output — never invent Guids.

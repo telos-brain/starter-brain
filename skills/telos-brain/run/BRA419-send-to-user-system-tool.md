@@ -1,7 +1,7 @@
 ---
 name: Send to User System Tool
 code: BRA419
-version: 3
+version: 5
 description: The send_to_user system tool — post a status update or a message
   to the user of a bot-mode run without ending the turn. Delivers to the
   callback URL stored by POST /workflows/{code}/run/bot. A descendant of that
@@ -38,14 +38,14 @@ This is an ordinary `system` tool (BRA214). Declaration lives under `tools/syste
 
 ### Behaviour
 
-On a bot run (`InitiationMethod` `BotApi`):
+On a bot run (started with `POST /workflows/{code}/run/bot`):
 
 1. Requires `type` and a non-empty `text`.
 2. Requires a callback URL stored on the run. The model is not shown that URL.
 3. Checks the URL again with the same SSRF rules as BRA403 (scheme, allowlist, resolved address). A blocked URL is logged and the tool returns an error. The run stays as it is.
 4. Queues one POST. The body is camelCase JSON `{ "type", "text" }`. The content type is `application/json`. Nothing from the payload is put on the query string.
 5. One attempt only. A timed-out POST is not retried, so a delivery that did arrive is not shown to the user twice.
-6. The final attempt is stored as a `role=callback` row on the run (URL, outcome, HTTP status, receiver body), with this tool call's id. The run detail shows that delivery inside the `send_to_user` turn, not as its own message. The row stays on the run and in telemetry. It is not sent back to the model.
+6. The attempt is recorded on the run against this tool call (outcome, HTTP status, receiver body). The run detail shows that delivery inside the `send_to_user` turn, not as its own message. The record stays on the run and in telemetry. It is not sent back to the model.
 
 The tool returns as soon as the POST is queued. It does not wait for the receiver, and it does not end the turn.
 
@@ -57,7 +57,7 @@ On a descendant of a bot (a workflow-tool child, including a grandchild): the to
 </send_to_user>
 ```
 
-That bot decides what to tell the user. A synchronous descendant (no Hangfire job of its own) waits while the bot turn that is making this call is still running, and the text is delivered when that turn ends. An asynchronous child has its own job, so a bot turn that is already running is aborted and replaced (BRA403).
+That bot decides what to tell the user. A synchronous descendant waits while the bot turn that is making this call is still running, and the text is delivered when that turn ends. For an asynchronous child, a bot turn that is already running is aborted and replaced (BRA403).
 
 A run with no bot ancestor cannot send. The tool returns an error and the run is not failed.
 
@@ -92,16 +92,17 @@ Do **not** use this tool to finish the turn. The turn's assistant reply is separ
 
 ## Safety and scope
 
-- **Run-scoped.** The callback URL comes from the run row written at `POST /workflows/{code}/run/bot`. The model cannot choose a different URL.
+- **Run-scoped.** The callback URL is the one supplied to `POST /workflows/{code}/run/bot`. The model cannot choose a different URL.
 - **Hidden URL.** The stored URL is not in the UI, the Management API, Execution info, telemetry fields, or the tool result.
 - **SSRF-guarded.** Checked when the run starts, and again immediately before the POST. The error text does not include the URL or the resolved address.
-- **One delivery attempt.** Hangfire does not retry the POST.
+- **One delivery attempt.** The POST is not retried.
 
 ---
 
 ## See also
 
 - **BRA421** — building the bot, the task, the callback UI, and resuming after timeout
+- **BRA422** — `set_reminder`, then use `send_to_user` if the user should hear about it
 - **BRA403** — `POST /workflows/{code}/run/bot`, continuations, child hand-over, and `manage_tool_call` modes
 - **BRA214** — system tool YAML
 - **BRA213** — `allowed-callback-domains` in `brain-compose.yml`

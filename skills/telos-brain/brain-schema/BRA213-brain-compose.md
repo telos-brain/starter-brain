@@ -1,7 +1,7 @@
 ---
 name: Brain Compose Manifest
 code: BRA213
-version: 7
+version: 8
 description: How to author brain-compose.yml — name, models, entities, units of
   work, variables, journals, checkpoint strategy, and the outbound
   callback-domain allowlist. Load this when creating or editing the compose file.
@@ -174,15 +174,14 @@ to this job. A tool can bind to both at once.
 ## 2. Checkpoint strategy
 
 Checkpoints are lightweight point-in-time markers for a Brain's schema (skills,
-workflows, tools, blueprint entries). Creation is cheap; schema components are
-copied on write when they change after a checkpoint exists — each snapshot stores
-the full serialised `.md`/`.yml` file content so diffs and reverts round-trip
-tools, parameters, and all frontmatter. Runtime data (workflow runs, entities,
+workflows, tools, blueprint entries). Creation is cheap. A checkpoint captures
+the full `.md`/`.yml` file content of each component, so diffs and reverts
+round-trip tools, parameters, and all frontmatter. Runtime data (workflow runs, entities,
 units of work, inbox) is out of scope.
 
 Configure the schedule in `brain-compose.yml` (persisted on every `brain deploy`).
 Strategy is **not** editable via the Management API or Settings UI. Retention
-(`MaxCheckpoints`) is a system setting — not writable from the brain schema.
+(how many checkpoints are kept) is a system setting — not writable from the brain schema.
 
 ```yaml
 # Scalar (single strategy):
@@ -201,8 +200,8 @@ checkpoint-strategy:
 
 | Value | Kind | When a checkpoint is created |
 | ----- | ---- | ---------------------------- |
-| `BeforeDeploy` | Event | Immediately **before** schema resource phases on `brain deploy` (server-side). Copy-on-write then captures the pre-deploy schema as resources mutate. |
-| `AfterDeploy` | Event | Immediately **after** all schema resource phases on `brain deploy` (server-side). Marks the post-deploy schema as the restore baseline. |
+| `BeforeDeploy` | Event | Immediately **before** `brain deploy` changes any schema (server-side). Captures the pre-deploy schema. |
+| `AfterDeploy` | Event | Immediately **after** `brain deploy` has applied all schema changes (server-side). Marks the post-deploy schema as the restore baseline. |
 | `Daily` | Schedule | Once per day. Equivalent aliases: `@daily`. |
 | `Weekly` | Schedule | Once per week. Equivalent aliases: `@weekly`, `0 0 * * 0`. |
 | *(cron)* | Schedule | Any other free-form cron expression (e.g. `0 30 9 * * 1-5`). |
@@ -217,7 +216,7 @@ Rules:
 
 - Event strategies (`BeforeDeploy` / `AfterDeploy`) are handled **server-side**
   during deploy — the CLI does not create checkpoints. Both may be set together;
-  each fires at its phase.
+  each fires at its point in the deploy.
 - Schedule strategies (`Daily` / `Weekly` / cron) are armed on deploy. The
   soonest next fire across **all** schedule entries is used. Multiple
   schedules are a union, not first-wins.
@@ -231,8 +230,7 @@ The Brain makes outbound HTTP calls to harness-owned URLs in two places:
 1. **Async run callbacks** — optional `callbackUrl` on
    `POST /workflows/{code}/run/async`. On completion the engine POSTs a JSON
    body to that URL (`Content-Type: application/json`). See BRA403.
-2. **Declared API tools** — `api.path` webhook URLs dispatched by the Tool Router
-   during a run.
+2. **Declared API tools** — `api.path` webhook URLs called during a run.
 
 To prevent server-side request forgery (SSRF), both surfaces share one per-brain
 host allowlist configured in `brain-compose.yml` and persisted on every
@@ -267,8 +265,8 @@ Rules:
   not listed is rejected (async run → `Failed`; tool call → error result, no
   outbound request). A `SYSTEM_CHANGE` inbox entry (status `PROCESSED`) is also
   created with the denied URL, reason, and the workflow/tool/run involved.
-- Redirect following is disabled on outbound webhook HTTP clients so a redirect
-  chain cannot reach an internal target after the initial URL passed validation.
+- Outbound webhook calls do not follow redirects, so a redirect chain cannot
+  reach an internal target after the initial URL passed validation.
 
 Configure every harness hostname that will receive async completion callbacks or
 declared-tool webhooks before deploying tools / using async runs against those

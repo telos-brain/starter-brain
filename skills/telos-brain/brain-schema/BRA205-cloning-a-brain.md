@@ -1,7 +1,7 @@
 ---
 name: Cloning a Brain
 code: BRA205
-version: 12
+version: 14
 description: How to deep-clone a brain instance via the Management API —
   POST /brains/{instance}/clone — including what is copied, what is excluded,
   environment-variable overrides, and the one-time API key response.
@@ -82,7 +82,7 @@ The key is freshly generated. It is **not** a copy of the source brain's key.
 | `403 Forbidden` | Caller lacks Admin role |
 | `404 Not Found` | No brain named `{instance}` in the caller's organisation |
 | `409 Conflict` | An instance named `newName` already exists in the organisation |
-| `500 Internal Server Error` | Clone failed unexpectedly (e.g. database constraint or schema mismatch). The `error` body includes the underlying failure detail so the caller can act on it. |
+| `500 Internal Server Error` | Clone failed unexpectedly (e.g. a conflict or schema mismatch while copying). The `error` body includes the underlying failure detail so the caller can act on it. |
 
 Errors use the standard Management API shape: `{ "error": "message" }`.
 
@@ -91,7 +91,7 @@ Errors use the standard Management API shape: `{ "error": "message" }`.
 ## 2. What is cloned
 
 Everything below is deep-copied onto the new brain. Codes, names, versions, and
-embedding bytes are preserved exactly so CLI deploy version-precedence rules and
+embeddings are preserved exactly so CLI deploy version-precedence rules and
 semantic search keep working on the clone.
 
 | Layer | Copied |
@@ -155,12 +155,12 @@ Brains have two name fields:
 
 | Field | Role |
 |---|---|
-| `InstanceName` | Organisation-scoped slug used in every Management API route (`/brains/{instance}/…`). Unique per organisation. |
-| `Name` | Human-readable display name. Not unique. |
+| Instance name (`instanceName`) | Organisation-scoped slug used in every Management API route (`/brains/{instance}/…`). Unique per organisation. |
+| Display name (`name`) | Human-readable display name. Not unique. |
 
-On clone, `newName` becomes the new **`InstanceName`**. Display `Name` and
-`Description` are copied from the source. Uniqueness / `409` is enforced on
-`InstanceName` only.
+On clone, `newName` becomes the new **instance name**. The display name and
+description are copied from the source. Uniqueness / `409` is enforced on the
+instance name only.
 
 ---
 
@@ -195,7 +195,7 @@ that have moved ahead, use update-from-template — see **BRA206**.
 ## Creating a brain from a template
 
 Template brains (labelled by a Super Admin) can be cloned into the caller's
-organisation through the same clone implementation. Both routes need the
+organisation. The copy behaves like a clone. Both routes need the
 **Admin** role and accept a Clerk session or an organisation API key.
 
 | Route | Purpose |

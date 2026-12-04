@@ -1,7 +1,7 @@
 ---
 name: Transcribe Image System Tool
 code: BRA412
-version: 1
+version: 2
 description: The transcribe_image system tool — load an image from a URL and
   extract text via the brain's vision transcription service (Claude or OpenAI).
   Accepts an optional prompt to guide what to extract; omit it to transcribe
@@ -22,7 +22,7 @@ This is an ordinary `system` tool (BRA214). Declaration lives under
 `tools:` so a workflow that keeps it under `available-tools` can promote it via
 `get_skill`.
 
-**Scope:** always the current Brain (`BrainId` harness-injected). Never pass a
+**Scope:** always the current Brain, supplied by the platform. Never pass a
 brain id. Image model resolution uses that brain's `transcriptionModel` and
 environment secrets (same order as BRA410).
 

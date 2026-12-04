@@ -1,7 +1,7 @@
 ---
 name: Skill Discovery System Tools
 code: BRA411
-version: 2
+version: 3
 description: The in-brain system tools for discovering and loading skills —
   list_skills, find_available_skills and get_skill. list_skills returns the
   full SkillBook catalogue as CSV (code, name, description);
@@ -23,7 +23,7 @@ These are ordinary `system` tools (BRA214). Declarations live under
 `tools:` so a workflow that keeps them under `available-tools` can promote them
 via `get_skill` (same pattern as BRA405 / BRA408).
 
-**Scope:** always the current Brain (`BrainId` harness-injected). Never pass a
+**Scope:** always the current Brain, supplied by the platform. Never pass a
 brain id.
 
 ---
@@ -67,9 +67,9 @@ BRA201,Brain Schema,Designing and structuring brain schemas…
 
 | Column | Source |
 | --- | --- |
-| `code` | `Skills.Code` |
-| `name` | `Skills.Title` |
-| `description` | `Skills.Description` (empty string when unset) |
+| `code` | The skill code |
+| `name` | The skill title |
+| `description` | The skill description (empty string when unset) |
 
 Only **active** skills are returned, ordered by `code`.
 Embeddings are **not** required — skills without vectors still appear.
@@ -130,14 +130,15 @@ those tools are in the workflow's `available-tools` pool (BRA215).
 
 - **Brain-scoped.** Never pass Brain id or SkillBook id — only `skillbook_code`
   / skill `code` strings.
-- **Active rows only.** Soft-deleted skills and books are excluded.
+- **Active skills only.** Deleted skills and books are excluded.
 - **Progressive disclosure.** List/search first; `get_skill` for full body.
 
 ---
 
 ## See also
 
-- **BRA214** / §6 — system tools and skill file format
+- **BRA214** — system tools
+- **BRA215** — skill file format
 - **BRA203** — `create_skill` and schema system tools
 - **BRA208** — designing skill books and category ranges
 - **BRA103** — what is a skill book

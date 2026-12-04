@@ -1,7 +1,7 @@
 ---
 name: "Workflow run variables & pre-called input-tools"
 code: BRA409
-version: 7
+version: 8
 description: How harness apps pass string variables into a workflow run via the
   Execution API, or as X-Telos-Input-* headers on an MCP call. Those values
   surface as {{input.*}} template tags. Workflows can declare input-tools to
@@ -37,7 +37,7 @@ Harness app
               ┌───────────────┴───────────────┐
               │                               │
      {{input.key}} in                 input-tools parameters
-     Instructions / prompts           "{{input.key}}" → Tool Router
+     Instructions / prompts           "{{input.key}}" → tool call  
                                               ↓
                                    <pre_called_tool name="…">
                                    injected before first LLM turn
@@ -47,7 +47,7 @@ Harness app
 - They are **not** entity variables (BRA402), environment secrets (BRA202), or
   workflow-tool parameters (those are a separate source that merges into the
   same `input` bag — see BRA204 §3.6).
-- Omitting `variables` changes nothing for existing callers.
+- `variables` is optional. Omit it and the run has no variables.
 
 ---
 
@@ -137,8 +137,8 @@ Content-Type: application/json
 
 ## 3. Using variables in workflow Instructions
 
-Once passed, every key is available as `{{input.<key>}}` anywhere the Template
-Service runs (Instructions, system-prompt workflow body, tool response /
+Once passed, every key is available as `{{input.<key>}}` anywhere templates
+are rendered (Instructions, system-prompt workflow body, tool response /
 error markdown, and `input-tools` parameter strings).
 
 ```markdown
@@ -191,7 +191,7 @@ input-tools:
 2. Each `input-tools` entry runs in declaration order.
 3. Parameter values are template-rendered, then the named tool is called.
 4. Results are injected as a user-role context message **before** the first
-   Claude turn:
+   model turn:
 
    ```xml
    <pre_called_tool name="seed_answer">…tool result text…</pre_called_tool>

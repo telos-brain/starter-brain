@@ -1,7 +1,7 @@
 ---
 name: Brain Principles
 code: BRA105
-version: 7
+version: 8
 description: High-level principles for organising a Telos Brain — skills,
   tools, configuration, memory, and LLM budgets. Always inject when triaging
   learnings or editing the brain.
@@ -31,6 +31,13 @@ description: High-level principles for organising a Telos Brain — skills,
   decide what belongs. Extract signal; discard noise. Skills hold transferable
   practices and processes — not personal or customer data. Memory holds scoped
   facts; match brain vs entity scope.
+- **Facts in blueprints, events in journals.** A blueprint entry is what is
+  true now and is replaced when it changes. A journal entry is what happened
+  and is never overwritten. Do not log events into a blueprint or keep current
+  facts only in a journal (**BRA418**).
+- **Keep the conversation thin.** A bot's conversation workflow answers quick
+  turns and dispatches; a task workflow does the work with the real tools. The
+  user sees only what is sent with `send_to_user` (**BRA421**).
 - **Manage the LLM; don't let the LLM manage us.** We give the model a budget
   and we enforce it. Use the boundaries we have: daily and monthly spend limits,
   max turns, output-token and thinking-token budgets, and run-rate caps (per

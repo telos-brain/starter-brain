@@ -1,12 +1,13 @@
 name: Telos Brain
 code: BRA
 prefix: BRA
-version: 71
+version: 74
 categories:
   - name: Concepts
     description: "The foundational theory of Telos Brain: what it is, how it works,
-      its core components (brain schema, agent, memory, skills), key
-      terminology, and the mental models needed to use the platform effectively.
+      its core components (brain schema, agent, memory, journals, skills, brain
+      users), the sync, async and bot run modes, key terminology, and the
+      mental models needed to use the platform effectively.
       The entry point for understanding what Telos Brain is and why it works the
       way it does. Also covers running a local Docker stack with the brain CLI
       (start, stop, deploy, calling a host app via host.docker.internal, and
@@ -88,10 +89,12 @@ categories:
     description: Using the Telos Brain API and MCP to run and interact with a Brain
       — authentication, endpoints, request and response patterns, MCP
       configuration and usage, error handling, run variables / input-tools,
-      bot-mode runs (Hangfire turns that stay open, with send_to_user;
+      bot-mode runs (background turns that stay open, with send_to_user;
+      a bot can wake the same run later with set_reminder, BRA422;
       building the conversation, the async task, the callback UI, and
       resuming after timeout is BRA421),
       product feedback to Telos (send_feedback),
+      the current local date and time (get_current_date_and_time),
       file and image-URL transcription, brain users and their encrypted
       variables, running an OpenID Connect provider that Telos Brain calls as
       a confidential client for a brain's MCP sign-in, how the
@@ -121,6 +124,8 @@ categories:
       - ./run/BRA419-send-to-user-system-tool.md
       - ./run/BRA420-send-feedback-system-tool.md
       - ./run/BRA421-using-bot-mode.md
+      - ./run/BRA422-set-reminder-system-tool.md
+      - ./run/BRA423-get-current-date-and-time-system-tool.md
 description: "Telos Brain is a self-learning AI Brain, deployed as
   infrastructure from a brain schema and accessed via API.  It works as a
   standalone AI Agent+Brain, or alongside Agent frameworks.  "

@@ -1,11 +1,11 @@
 ---
 name: Unit of Work Context and Data System Tools
 code: BRA407
-version: 4
+version: 5
 description: The in-brain system tools for recording and reading Unit of Work
   telemetry — add_uow_context, add_uow_data, update_uow_data, list_uow_context,
   list_uow_data, get_uow_context and get_uow_data. All identity is by 8-character
-  reference (never UUID). Tools operate only on the harness-injected active
+  reference (never UUID). Tools operate only on the run's active
   Unit of Work. For the Execution API HTTP surface, see BRA402.
 tools:
   - add_uow_context
@@ -19,8 +19,8 @@ tools:
 
 # Unit of Work Context and Data System Tools
 
-BRA402 covers the **Execution API** HTTP surface for units of work (paths still
-use Guids). This skill covers the complementary **AI-facing system tools**: a
+BRA402 covers the **Execution API** HTTP surface for units of work (paths
+use GUIDs). This skill covers the complementary **AI-facing system tools**: a
 running brain adding, listing, reading and updating context and data entries on
 its **currently active** Unit of Work — no webhook URL, API key,
 or unit-of-work reference parameter.
@@ -29,7 +29,7 @@ or unit-of-work reference parameter.
 identifies a context or data entry uses an **8-character lowercase alphanumeric
 reference** (`[a-z0-9]{8}`). Do **not** pass UUIDs.
 
-**Active UoW only:** the unit of work comes from the run (set by the harness). If no unit
+**Active UoW only:** the unit of work comes from the run (set when the run is started). If no unit
 of work is in scope, every tool returns a clear plain-English error.
 
 These are ordinary `system` tools (BRA214). Declarations live under
@@ -105,7 +105,7 @@ update_uow_data
 
 ## `update_uow_data` str_replace rules
 
-Matching is **exact-first**, then whitespace-tolerant fallback (TS624):
+Matching is **exact-first**, then whitespace-tolerant fallback:
 
 1. Exact literal match — if exactly one match, replace it
 2. If exact finds zero matches, retry after normalising whitespace / zero-width
@@ -127,7 +127,7 @@ Errors are plain English, e.g. `str_replace_old matched 0 times — no replaceme
 
 ## Safety and scope
 
-- **Brain-scoped, always.** The harness injects the brain; it is never a
+- **Brain-scoped, always.** The tools act on the run's brain; it is never a
   parameter.
 - **Active Unit of Work only.** Cross-UoW references read as not found.
 - **References only.** Agents must copy `Reference` values from list/get /

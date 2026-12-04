@@ -1,7 +1,7 @@
 ---
 name: "Management API: Importing a playbook from a library brain"
 code: BRA303
-version: 3
+version: 4
 description: How an Admin lists playbooks on live library brains, previews what
   one library playbook would import, and copies it into a destination Brain
   with each connector, skill book, workflow, blueprint, and journal mapped to
@@ -36,8 +36,7 @@ Brain's instance name. The library brain is only ever read.
 - **Canvas Import from library** — `GET …/library-connectors`,
   `GET …/library-skill-books`, and `POST …/playbooks/{name}/import-connectors`.
   That copies the library connectors and skill books already pictured on the
-  current playbook, all or nothing. It is unchanged, and this contract is not
-  an extension of it.
+  current playbook, all or nothing. It is a separate contract.
 - **Add Brain from a template** (`IsTemplate`, **BRA205**). Templates clone a
   whole brain. `IsLibrary` and `IsTemplate` are separate labels and are not
   merged.
@@ -55,8 +54,8 @@ There is no CLI command for these endpoints. Call them over HTTP.
 - **One-shot copy, not a live link.** Later edits on the library brain do not
   flow through. The library brain is never written. The destination brain is
   the tenant for everything created.
-- **Never copied:** connector tokens, secrets, `BrainEnvironmentVariables`, and
-  Skill Book sync settings (`SyncMode`, `ApiKeyEnvVar`, `WebhookToken`). None
+- **Never copied:** connector tokens, secrets, brain environment variables, and
+  Skill Book sync settings (`sync-mode`, `api-key-env`, and the webhook token). None
   of them appear in the catalogue or the preview.
 - **Imported connectors still need Connect** in the destination brain before
   their tools can call the service.

@@ -1,7 +1,7 @@
 ---
 name: LLM Providers and Models
 code: BRA210
-version: 29
+version: 30
 description: Supported AI providers for workflow runs, the provider/model string
   format, example model codes, credential variable names, the Telos Brain
   platform aggregator (telosbrain/xai/grok-4.6 and
@@ -73,9 +73,8 @@ before the run and do not hop.
 ### Resolution order
 
 1. Simulation `modelOverride` (this run only), if set. Missing credential
-   fails the run. No silent fallback. Older clients may send
-   `settingsOverride.model` instead; the dedicated field wins when both are
-   present.
+   fails the run. No silent fallback. `settingsOverride.model` is also
+   accepted; `modelOverride` wins when both are present.
 2. Workflow frontmatter `model:`, when set. That list is the whole run, in
    order. A missing credential skips that entry. The brain default is not
    appended.
@@ -104,10 +103,10 @@ uses that list instead. Deploy warns (does not 409) when executable workflows ha
 | --------------- | ---------- | ------------------- | ----- |
 | `anthropic` (alias `claude`) | Claude | `ANTHROPIC_API_KEY` | Default provider for **unprefixed** model names |
 | `openai` | OpenAI Chat Completions | `OPENAI_API_KEY` | Also used for OpenAI embedding models when configured |
-| `xai` | OpenAI-compatible Chat Completions at `api.x.ai` | `XAI_API_KEY` | Bring-your-own Grok. Token cost uses an organisation price row for provider `xai` and the model id. The customer's xAI invoice is separate. |
+| `xai` | OpenAI-compatible Chat Completions at `api.x.ai` | `XAI_API_KEY` | Bring-your-own Grok. Token cost uses an organisation price for provider `xai` and the model id. The customer's xAI invoice is separate. |
 | `telosbrain` | Grok for `xai/…`. Claude for `anthropic/…` | None on the brain | Telos holds the provider key. Remainder after the first `/` must be `xai/<model>` or `anthropic/<model>`. Name Claude as `claude-haiku-5-5`, `claude-sonnet-5-5`, or `claude-opus-5-5`. The starter default is `telosbrain/anthropic/claude-haiku-5-5`. Unavailable in local development — use `xai/grok-4.6` with `XAI_API_KEY`, or `anthropic/<id>` with `ANTHROPIC_API_KEY`. Billed to brain credit at double the official list price. Claude settings (caching, thinking, compaction, server tools) apply to an `anthropic/…` remainder. Grok settings apply to an `xai/…` remainder. See **BRA212**. |
 | `openrouter` | OpenAI-compatible Chat Completions at `openrouter.ai/api` | `OPENROUTER_API_KEY` | Aggregator. Remainder after the first `/` is the OpenRouter model id (`anthropic/claude-sonnet-5.5`, `openai/gpt-4o`, …). Settings lists a capped catalogue from `/v1/models` when the key is present. |
-| `azure` | Azure OpenAI Chat Completions | `AZURE_OPENAI_API_KEY` and `AZURE_OPENAI_ENDPOINT` (optional `AZURE_OPENAI_API_VERSION`) | The remainder after the first `/` is the Azure **deployment name**, not the underlying model name. V1 is API key auth only (Managed Identity deferred). Do not add an organisation price — Azure bills the customer's Azure subscription; LLM cost stays unset (UI `—`). Platform credits still apply via runtime minutes. See §3a. |
+| `azure` | Azure OpenAI Chat Completions | `AZURE_OPENAI_API_KEY` and `AZURE_OPENAI_ENDPOINT` (optional `AZURE_OPENAI_API_VERSION`) | The remainder after the first `/` is the Azure **deployment name**, not the underlying model name. API key auth only (Managed Identity is not supported). Do not add an organisation price — Azure bills the customer's Azure subscription; LLM cost stays unset (UI `—`). Platform credits still apply via runtime minutes. See §3a. |
 | `local_N` (e.g. `local_1`) | Local OpenAI-compatible | `LOCAL_LLM_N_BASE_URL` (required), `LOCAL_LLM_N_API_KEY` (optional), `LOCAL_LLM_N_CF_ACCESS_CLIENT_ID` / `LOCAL_LLM_N_CF_ACCESS_CLIENT_SECRET` (optional pair) | Ollama, llama.cpp, NVIDIA NIM, or any OpenAI-compatible local server. Also the embedding endpoint when `embedding-model` is `local_N/…`. See §3. |
 
 Any other prefix is rejected at run time.
@@ -130,8 +129,8 @@ LOCAL_LLM_1_BASE_URL=http://host.docker.internal:11434/v1
 # LOCAL_LLM_1_BASE_URL=http://localhost:8080/v1
 # LOCAL_LLM_1_API_KEY=  # optional; omit for unsecured Ollama
 
-# Telos-internal Cloudflare Tunnel + Access (optional pair). Both or neither.
-# HTTPS bases work on the same HttpClient as LAN. Access headers are sent in
+# Cloudflare Tunnel + Access (optional pair). Both or neither.
+# HTTPS base URLs work the same way as LAN URLs. Access headers are sent in
 # addition to Authorization: Bearer; do not put the Access token in Authorization.
 # LOCAL_LLM_1_BASE_URL=https://<access-hostname>/v1
 # LOCAL_LLM_1_API_KEY=the-proxy-bearer
@@ -142,9 +141,8 @@ LOCAL_LLM_1_BASE_URL=http://host.docker.internal:11434/v1
 `LOCAL_LLM_N_BASE_URL` is still the gate. The Access pair is optional: both
 set → `CF-Access-Client-Id` and `CF-Access-Client-Secret` on every local-runner
 request; one without the other → the run fails (the secret is never logged or
-put in the error); neither → current LAN behaviour. Do not set these on
-customer brains. Cloudflare seeing prompt bodies at the edge is accepted only
-for Telos-internal workflows.
+put in the error); neither → no Access headers are sent. Cloudflare can see prompt bodies at the
+edge, so only use this where that is acceptable for the brain's data.
 
 How many calls one runner may have open, and how long an interactive call waits for a slot, are set on the machine before `brain start` (`LOCAL_LLM_MAX_IN_FLIGHT`, default 4, and `LOCAL_LLM_PRIORITY_SLOT_WAIT_SECONDS`, default 15). They are not brain environment variables. Local auto-compaction is off until `LOCAL_LLM_N_AUTO_COMPACTION` or `LOCAL_LLM_DEFAULT_AUTO_COMPACTION_TOKENS` is set. **BRA106** §8.
 
@@ -163,7 +161,7 @@ remainder after `local_N/`, so that example sends `nomic-embed-text`. The
 optional API key and Cloudflare Access pair are the chat variables for that
 runner. A missing base URL, or one Access variable without the other, skips
 the embedding. It does not call Voyage or OpenAI, and it does not take a local
-chat slot. `voyage…` and `text-embedding…` models are unchanged. Search only
+chat slot. `voyage…` and `text-embedding…` models call Voyage and OpenAI. Search only
 compares vectors stored for the current `embedding-model`. After a change,
 skills, tools, and blueprint entries keep their old vectors until that content
 is saved again (a version-only redeploy does not rewrite them, and search
@@ -193,10 +191,10 @@ AZURE_OPENAI_ENDPOINT=https://YOUR-RESOURCE.openai.azure.com
 # AZURE_OPENAI_API_VERSION=2024-10-21
 ```
 
-V1 supports API key auth only. Managed Identity / Microsoft Entra ID is not
-wired yet.
+Only API key auth is supported. Managed Identity / Microsoft Entra ID is not
+supported.
 
-Do not add organisation price rows for `azure`. Azure bills the customer's Azure
+Do not add organisation prices for `azure`. Azure bills the customer's Azure
 subscription directly. LLM cost stays unset (UI `—`). Platform credits are still
 charged from runtime minutes times the brain's cents-per-minute rate — Azure runs are not free.
 

@@ -1,7 +1,7 @@
 ---
 name: Local Development
 code: BRA106
-version: 17
+version: 18
 description: How to run Telos Brain locally with the CLI and Docker — start,
   stop, deploy, credentials, pointing connectors at a host app via
   host.docker.internal, and running workflows or embeddings against a local
@@ -317,7 +317,7 @@ LOCAL_LLM_1_BASE_URL=http://host.docker.internal:11434/v1
 # Optional API key for a secured local endpoint:
 # LOCAL_LLM_1_API_KEY=your_optional_key_here
 
-# Optional Cloudflare Access pair (Telos-internal Tunnel + Access). Both or neither:
+# Optional Cloudflare Access pair (Cloudflare Tunnel + Access). Both or neither:
 # LOCAL_LLM_1_CF_ACCESS_CLIENT_ID=
 # LOCAL_LLM_1_CF_ACCESS_CLIENT_SECRET=
 
@@ -331,14 +331,14 @@ LOCAL_LLM_1_BASE_URL=http://host.docker.internal:11434/v1
 | `LOCAL_LLM_N_BASE_URL` | yes, to use `local_N/…` | Same for runner N |
 | `LOCAL_LLM_N_API_KEY` | no | Sent as `Authorization: Bearer` when set. Omitted otherwise (Ollama ignores a placeholder). |
 | `LOCAL_LLM_N_CF_ACCESS_CLIENT_ID` | no, pair | Cloudflare Access Client Id. Must be paired with the secret. Sent as `CF-Access-Client-Id` in addition to Bearer. Omit on LAN. |
-| `LOCAL_LLM_N_CF_ACCESS_CLIENT_SECRET` | no, pair | Cloudflare Access Client Secret. Must be paired with the id. Sent as `CF-Access-Client-Secret`. One without the other fails the run. Do not set on customer brains. |
+| `LOCAL_LLM_N_CF_ACCESS_CLIENT_SECRET` | no, pair | Cloudflare Access Client Secret. Must be paired with the id. Sent as `CF-Access-Client-Secret`. One without the other fails the run. Cloudflare can see prompt bodies at the edge (**BRA210**). |
 | `DEFAULT_LLM_MODEL` | no | Optional brain default (`local_1/qwen3:8b`). Same as Settings **Default LLM model**. Used when a workflow omits `model:`. |
 
 ### How many calls one runner will take
 
 `LOCAL_LLM_N_*` tells a brain where the runner is. How many calls that runner may have open is a setting on the brain server, because it depends on the machine. The default is 4 in-flight calls, and an interactive call waits 15 seconds for a free slot. That default matches an EdgeXpert box running NVIDIA NIM. A laptop running one Ollama model should use 1, and should match Ollama's `OLLAMA_NUM_PARALLEL` (its own default is 1). A cap higher than the runner will actually execute queues work inside the runner and holds a brain slot for the whole decode.
 
-Set these on the server process. `brain deploy` does not apply them. Restart the server after a change. A cap outside 1 to 32, or a wait outside 0 to 300 seconds, is ignored and the default is used. A wait of 0 means an interactive call does not wait. The same wait is how long an interactive call waits for the first response byte. A cold prompt of about 100,000 tokens returned no byte within 15 seconds on EdgeXpert. Set `LOCAL_LLM_PRIORITY_SLOT_WAIT_SECONDS=120` on a server that runs prompts of that size. Eval and inbox runs already wait up to 2 minutes for the first byte.
+Set these on the server process. `brain deploy` does not apply them. Restart the server after a change. A cap outside 1 to 32, or a wait outside 0 to 300 seconds, is ignored and the default is used. A wait of 0 means an interactive call does not wait. The same wait is how long an interactive call waits for the first response byte. A cold prompt of about 100,000 tokens can take longer than 15 seconds to return its first byte. Set `LOCAL_LLM_PRIORITY_SLOT_WAIT_SECONDS=120` on a server that runs prompts of that size. Eval and inbox runs already wait up to 2 minutes for the first byte.
 
 | Setting you export before `brain start` | Default |
 | --- | --- |
@@ -431,7 +431,7 @@ configured", either no default/`model:` is set, or the workflow is still on
 `anthropic/…` (or another cloud prefix) and that key is missing. Setting
 `LOCAL_LLM_1_BASE_URL` alone does not change existing workflow models.
 
-LLM cost is unset for local-runner runs (no Telos Brain price row). The UI
+LLM cost is unset for local-runner runs (Telos Brain has no price for local models). The UI
 shows `—`. Full provider contract: **BRA210**.
 
 `telosbrain/…` is **unavailable** on the local stack. Use your own provider
@@ -499,7 +499,7 @@ brain start --image telos-brain:local
   and `LOCAL_LLM_1_BASE_URL`, then redeploy. A failed inbox task cannot be
   retried; create a new task or entry.
 - **Local LLM: "no free slot"** — the in-flight cap (`LOCAL_LLM_MAX_IN_FLIGHT`, default 4) is full. Lower it to match the machine (1 for a single Ollama model) or raise it on a larger GPU, then restart. See §8. Interactive calls give up after `LOCAL_LLM_PRIORITY_SLOT_WAIT_SECONDS` (default 15). Eval and inbox runs park and retry instead. Embedding calls do not take a slot, so a chat that already holds one can still embed. A deploy can still pile embedding requests onto the same Ollama.
-- **A run stays Scheduled and stop appears to do nothing** — a parked local retry waits out 5, 10, 15, or 30 minutes even when the runner is idle. `POST /runs/{id}/stop` moves that parked retry to AwaitingInput and clears the schedule. A heartbeat, or a run that has not started, stays Scheduled and stop returns 409. A build from before the parked-retry fix returned success and left every Scheduled row unchanged, so the minutely sweep started it again.
+- **A run stays Scheduled and stop appears to do nothing** — a parked local retry waits out 5, 10, 15, or 30 minutes even when the runner is idle. `POST /runs/{id}/stop` moves that parked retry to AwaitingInput and clears the schedule. A heartbeat, or a run that has not started, stays Scheduled and stop returns 409.
 - **Local LLM connection refused** — `LOCAL_LLM_1_BASE_URL` used `localhost`
   from Brain-in-Docker, or the runner is not listening. Use
   `http://host.docker.internal:11434/v1` (§8).

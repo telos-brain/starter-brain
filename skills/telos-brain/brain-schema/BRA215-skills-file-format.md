@@ -1,7 +1,7 @@
 ---
 name: Skills File Format
 code: BRA215
-version: 4
+version: 5
 description: How to author skillbook.yml and skill markdown files — categories,
   skill codes, frontmatter, skill-declared tools, and optional Skill Book sync
   (sync-mode, api-key-env). Load this when creating or editing a skill file.
@@ -99,8 +99,8 @@ Rules:
 - Skill `code`s are what workflows reference in `injected-skills` /
   `available-skills`.
 - `tools` is optional. Omit it entirely when the skill does not require tools.
-  When present, list tool **names** (not paths). Deploy stores them as
-  `Skills.ToolCodes`; extract writes the list back (or omits the key when empty).
+  When present, list tool **names** (not paths). Deploy stores them with the
+  skill; extract writes the list back (or omits the key when empty).
 
 ## 3. Skill-declared tools and mid-run promotion
 
@@ -129,7 +129,7 @@ Discovering available tools at runtime uses `find_available_tools` (semantic
 search over the workflow's `available-tools` pool). That result is names and
 descriptions only. Call `activate_tools` with the names you intend to use
 (**BRA415**); they are promoted for this run, the same way a skill's `tools:`
-list is. `get_skill` promotion is unchanged. See the live example in
+list is. `get_skill` promotion works as described above. See the live example in
 `WF-SKILL-UPDATE` + skill `BRA203`.
 
 ---

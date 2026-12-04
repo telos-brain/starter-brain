@@ -1,7 +1,7 @@
 ---
 name: Create Inbox Cluster System Tool
 code: BRA413
-version: 1
+version: 2
 description: The create_inbox_cluster system tool — consolidate related inbox
   entries into a single PROCESSED cluster entry. Source entries become
   COMPLETED and their open tasks are cancelled. Complements the inbox tools
@@ -21,7 +21,7 @@ This is an ordinary `system` tool (BRA214). Declaration lives under
 `tools:` so a workflow that keeps it under `available-tools` can promote it via
 `get_skill`.
 
-**Scope:** always the current Brain (`BrainId` harness-injected). Never pass a
+**Scope:** always the current Brain, supplied by the platform. Never pass a
 brain id. Identity is by 8-character lowercase alphanumeric **reference** — never
 UUID.
 
@@ -47,7 +47,7 @@ tasks afterwards.
 
 ### Parameters
 
-All parameters are strings. `BrainId` is harness-injected — never a parameter.
+All parameters are strings. The brain comes from the run — it is never a parameter.
 
 | Parameter | Required | Notes |
 | --- | --- | --- |
@@ -66,19 +66,19 @@ how many sources were consolidated, for example:
 
 1. Loads every source entry in this brain and rejects the call if any reference
    is missing or malformed. Already `COMPLETED` or already-clustered
-   (`ClusterId` set) references are **ignored** — they do not fail the call
+   references are **ignored** — they do not fail the call
    and they do not contribute to the new cluster's weight.
 2. Creates a new `PROCESSED` inbox entry (`cluster_title` /
    `cluster_description`). Trigger matching is skipped — triage adds tasks
    after create. Fails only when fewer than two clusterable sources remain.
-3. Stamps each source's `ClusterId` to the new entry (internal self-FK — not
-   shown to the AI).
+3. Links each source entry to the new cluster entry. The link is not shown in
+   tool results.
 4. Cancels open source tasks (`PENDING`, `AWAITING_APPROVAL` → `CANCELLED`).
    Tasks already `RUNNING`, `COMPLETED`, `FAILED`, or `CANCELLED` are left
    unchanged.
 5. Sets each source entry to `COMPLETED`.
 
-All of those writes commit or roll back together. A failed call leaves no
+All of those changes succeed or fail together. A failed call leaves no
 side effects.
 
 ### When to use
@@ -112,4 +112,3 @@ Failures return a plain-English error (not a success string):
 
 - **BRA405** — inbox system tools (`create_inbox_entry`, `list_inbox_entries`, …)
 - **BRA404** — Execution API inbox and inbox trigger stages
-- **BRA322** — `Weight` and `ClusterId` on `InboxEntries`

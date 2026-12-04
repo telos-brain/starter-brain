@@ -2,13 +2,13 @@
 name: Template Tag Taxonomy
 code: BRA204
 description: Canonical reference for double-curly-bracket template tags used in workflow Instructions, tool response-markdown / error-markdown, and tool audit title / body. Covers the input scope from Execution API variables, workflow-tool / run_workflow parameters, and input-tools mappings, and the arguments scope for the call being audited.
-version: 26
+version: 28
 ---
 
 # Template Tag Taxonomy
 
 This skill is the **single source of truth** for the template tag syntax used by
-the template service. Use it when authoring or editing:
+the brain. Use it when authoring or editing:
 
 - Workflow `Instructions` markdown
 - Tool YAML `response-markdown` and `error-markdown` fields
@@ -100,8 +100,7 @@ Entity in scope: {{entity.name}}
 
 ## 3. Scopes
 
-Only scopes referenced by tags in the content are loaded (lazy load). Adding a
-new scope is a provider + DI registration — the parser itself does not change.
+Only scopes referenced by tags in the content are loaded (lazy load).
 
 ### 3.1 `entity`
 
@@ -109,11 +108,11 @@ new scope is a provider + DI registration — the parser itself does not change.
 | --- | --- |
 | **Type** | Scalar + open key/value bag |
 | **Sort** | N/A |
-| **Requires** | `EntityId` on the run; otherwise only `entity.resolved` (false) is set |
+| **Requires** | An entity on the run; otherwise only `entity.resolved` (false) is set |
 
 | Field | Description |
 | --- | --- |
-| `entity.resolved` | `true` when the run has an entity id **and** the entity loaded; `false` when the id is missing or not found (no query when missing). `{{#if entity}}` and `{{#if entity.resolved}}` are both false in that case |
+| `entity.resolved` | `true` when the run has an entity **and** it was found; `false` when the run has no entity or it was not found. `{{#if entity}}` and `{{#if entity.resolved}}` are both false in that case |
 | `entity.name` | Entity display name |
 | `entity.{variableKey}` | Value of a runtime entity variable (any key set on the entity) |
 
@@ -133,11 +132,11 @@ Region: {{entity.region}}
 | --- | --- |
 | **Type** | Scalars + variable bag + two enumerable collections |
 | **Sort** | Date ascending (then creation order) for both collections |
-| **Requires** | `UnitOfWorkId` on the run and the row found; otherwise only `unitOfWork.resolved` (false) is set |
+| **Requires** | A unit of work on the run, and that unit of work found; otherwise only `unitOfWork.resolved` (false) is set |
 
 | Field | Description |
 | --- | --- |
-| `unitOfWork.resolved` | `true` when the run has a unit-of-work id **and** the row loaded; `false` otherwise. `{{#if unitOfWork}}` and `{{#if unitOfWork.resolved}}` are both false in that case |
+| `unitOfWork.resolved` | `true` when the run has a unit of work **and** it was found; `false` otherwise. `{{#if unitOfWork}}` and `{{#if unitOfWork.resolved}}` are both false in that case |
 | `unitOfWork.title` | Unit-of-work title |
 | `unitOfWork.name` | Same value as `unitOfWork.title` |
 | `unitOfWork.{variableKey}` | Value of a unit-of-work variable. Reserved fields (`resolved`, `title`, `name`, `context`, `data`, `combined`) win over a variable with the same key |
@@ -149,9 +148,9 @@ Region: {{entity.region}}
 
 Notes:
 
-- `date` is `yyyy-MM-dd`; `time` is `HH:mm` (from the record's `Date` timestamp).
+- `date` is `yyyy-MM-dd`; `time` is `HH:mm` (from the record's timestamp).
 - Context `body` is the narrative message; data `title` is the record type.
-- There is **no** `unitOfWork.combined` scope yet (planned). Interleave by using
+- There is **no** `unitOfWork.combined` scope. Interleave by using
   both blocks when you need narrative and structured data together.
 
 **Example — context log:**
@@ -248,9 +247,8 @@ Unit of work: {{run.unitOfWorkName}}
 
 Notes:
 
-- `category.code` and `category.range` are projected from the category index
-  (e.g. index `100` → code `100`, range `100-199`). There is no separate
-  code/range column in storage.
+- `category.code` and `category.range` both come from the category index
+  (e.g. index `100` → code `100`, range `100-199`).
 
 **Example — nested hierarchy:**
 
@@ -331,9 +329,8 @@ Notes:
   arrays can be looped: `{{#result.items}}...{{/result.items}}`. Inside that
   loop, `{{result.field}}` is the current element. A scalar element is
   `{{result.value}}`. Nested loops work the same way.
-- Printing a nested object or array on its own (`{{result.meta}}`) still
-  prints its JSON text. Existing flat tags such as `{{result.status}}` are
-  unchanged.
+- Printing a nested object or array on its own (`{{result.meta}}`) prints
+  its JSON text.
 - A missing field, an empty array, and a null are silent blanks.
 - A baked `query` that returns an array is exposed as `result.items` and
   `result.count`, not as the array's own keys. A scalar result is
@@ -347,7 +344,7 @@ Notes:
   `{{result.error}}` in `error-markdown`; `{{result.result}}` still works for
   non-JSON error bodies.
 - Field names are unknown at parse time; consult the tool's response payload.
-- Rendering still happens before the 200,000 character cap. A rendered result
+- Rendering happens before the 200,000 character cap. A rendered result
   over that cap is truncated with the usual suffix.
 
 **Example — tool response-markdown:**
@@ -497,13 +494,13 @@ audit:
 | | |
 | --- | --- |
 | **Type** | Scalar + enumerable `categories` and `entries` |
-| **Sort** | `blueprint.categories` by `Index` ascending; entries by title alphabetical within each category (same order in both lists) |
+| **Sort** | `blueprint.categories` in category order; entries by title alphabetical within each category (same order in both lists) |
 | **Resolution** | Automatic — authors do **not** pick the blueprint |
 
-Template-scope resolution (EntityId only — UnitOfWork is not consulted):
+Template-scope resolution (only the run's entity counts; its unit of work does not):
 
-1. Entity scoped blueprint when the run has an `EntityId` (from the entity type)
-2. Brain-scoped blueprint when no `EntityId` is present
+1. Entity-scoped blueprint when the run has an entity (from the entity type)
+2. Brain-scoped blueprint when the run has no entity
 3. Empty (tags blank) if none match
 
 | Path | Iteration | Fields |
@@ -519,7 +516,7 @@ Notes:
 - `category.entries` and `blueprint.entries` share the **same entry field names**.
 - `entry.category` is the parent category **name** (string), not a nested object.
 - `entry.version` is the entry's centrality integer (default `1`).
-- There is no `entry.code` — BlueprintEntry has no Code column.
+- There is no `entry.code`; blueprint entries have no code.
 - Empty categories still render (`category.name` / `category.description`); the
   `{{#category.entries}}` block simply produces no inner content.
 - Prefer qualified prefixes inside loops (`{{entry.title}}`, `{{category.name}}`)
@@ -558,8 +555,8 @@ Notes:
 | | |
 | --- | --- |
 | **Type** | Enumerable list at root |
-| **Sort** | Blueprint `Code` ascending; categories and entries use the same order as `blueprint` |
-| **Resolution** | Same tier as the singular `blueprint` scope (EntityId only — UnitOfWork is not consulted). Every active blueprint at that tier is included. The singular `blueprint` scope remains the first of this list. |
+| **Sort** | Blueprint code ascending; categories and entries use the same order as `blueprint` |
+| **Resolution** | Same tier as the singular `blueprint` scope (only the run's entity counts; its unit of work does not). Every active blueprint at that tier is included. The singular `blueprint` scope remains the first of this list. |
 
 | Path | Iteration | Fields |
 | --- | --- | --- |
@@ -592,7 +589,7 @@ Inside the loop the current item is bound as `blueprint`, so the category and en
 | --- | --- |
 | **Type** | Scalar bag |
 | **Sort** | N/A |
-| **Requires** | `InboxEntryId` on the run (set automatically for inbox-triggered workflows); otherwise the scope is empty |
+| **Requires** | A run started from an inbox entry (set automatically for inbox-triggered workflows); otherwise the scope is empty |
 
 | Field | Description |
 | --- | --- |
@@ -615,7 +612,7 @@ Notes:
   `update_inbox_task` approval, or Execution API approve). Non-inbox
   runs leave this scope blank.
 - **Do not** expect the entry body in the workflow input message. The task
-  `Action` / input is **instructions-only**; entry content must be pulled in via
+  action / input is **instructions-only**; entry content must be pulled in via
   these tags (see `WF-INBOX-ENTRY-CONTEXT`).
 
 **Example:**
@@ -646,7 +643,7 @@ Notes:
 | --- | --- |
 | **Type** | Enumerable list at root |
 | **Sort** | Creation order (oldest first) |
-| **Requires** | `InboxEntryId` on the run; otherwise the scope is empty |
+| **Requires** | A run started from an inbox entry; otherwise the scope is empty |
 
 | Iteration | Item fields (short form inside the loop) |
 | --- | --- |
@@ -656,7 +653,7 @@ Notes:
 
 - Lists **all** tasks for the entry that triggered the run (not only the current
   task). Prefer `{{task.*}}` (below) when you need the triggering task alone.
-- `workflowCode` is the linked workflow's `Code`, or blank when the task has no
+- `workflowCode` is the linked workflow's code, or blank when the task has no
   workflow (informational task).
 - `action` is the task's instructions-only field (routing intent), not entry
   markdown.
@@ -684,7 +681,7 @@ Notes:
 | --- | --- |
 | **Type** | Scalar bag |
 | **Sort** | N/A |
-| **Requires** | `InboxTaskId` on the run (set automatically when a workflow is started from an inbox task); otherwise the scope is empty |
+| **Requires** | A run started from an inbox task (set automatically); otherwise the scope is empty |
 
 | Field | Description |
 | --- | --- |
@@ -692,7 +689,7 @@ Notes:
 | `task.action` | Instructions-only field (routing intent), not entry markdown |
 | `task.response` | Final assistant reply from the linked run, or blank until executed |
 | `task.status` | Lifecycle status (`PENDING`, `AWAITING_APPROVAL`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`) |
-| `task.workflowCode` | Linked workflow `Code`, or blank when the task has no workflow |
+| `task.workflowCode` | Linked workflow code, or blank when the task has no workflow |
 | `task.expertOpinion` | Human expert review notes, or blank when null |
 
 Notes:
@@ -728,7 +725,7 @@ Notes:
 1. **Silent blank** — unknown scopes, missing fields, null run ids, and typos all
    render as empty string. Do not expect an error signal for bad tags.
 2. **Lazy load** — only scopes referenced in the content are fetched. Content with
-   no `{{` tags passes through byte-identical (no scope providers called).
+   no `{{` tags passes through unchanged.
 3. **Determinism** — respect the documented sort orders; do not assume another
    order when writing prompts that list collections.
 4. **YAML block scalars** — for tool `response-markdown` / `error-markdown`, use
@@ -745,7 +742,7 @@ Notes:
 | --- | --- | --- |
 | `entity` | — | `name`, `{variableKey}` |
 | `unitOfWork` | `.context`, `.data` | `date`, `time`, `title`, `source`, `body` |
-| `run` | — | `reference` (AI-facing run code for `set_run_grading`), `telemetry` (OTEL GenAI JSON for subject run) |
+| `run` | — | `reference` (AI-facing run code for `set_run_grading`), `telemetry` (full subject run as JSON, same as Export telemetry) |
 | `skillBooks` | root → `.categories` → `.skills` | `skillBook.*`, `category.*`, `skill.*` |
 | `now` | — | `utcDate`, `utcTime`, `utcDayOfWeek`, `localDate`, `localTime`, `localDayOfWeek` |
 | `result` | `.items`, and any array field | `{field}` (dots walk objects); `items`/`count` for a baked-query array; `value` for a baked-query scalar |

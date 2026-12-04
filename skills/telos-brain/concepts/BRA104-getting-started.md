@@ -1,7 +1,7 @@
 ---
 name: Getting Started
 code: BRA104
-version: 8
+version: 9
 description: Interactive onboarding interview to configure a brain schema from
   scratch — entity type, unit of work type, blueprint categories, and skill
   categories. Use after brain init, before the first deploy. If the host
@@ -33,12 +33,15 @@ the user, stop and load **BRA211** (auto-build) instead.
   (`anthropic/…`, `openai/…`, `xai/…`)
 - **BRA208** — skill-book category design and numeric ranges
 - **BRA102** — company brain model (brain-scoped vs entity-scoped memory)
+- **BRA418** — journals (append-only notes; the starter brain includes one)
+- **BRA421** — bot mode (the starter brain includes a worked chat bot in
+  `workflows/bot-mode/`)
 
 After the brain is deployed and in use, point the user at the **Run** skills
 (**BRA401** onwards) for the Execute API, entities/units of work at runtime,
-inbox, run variables / `input-tools` (**BRA409**), file transcription
-(**BRA410**), the `transcribe_image` system tool (**BRA412**), and related
-operations.
+inbox, run variables / `input-tools` (**BRA409**), building a chat bot
+(**BRA421**), file transcription (**BRA410**), the `transcribe_image` system
+tool (**BRA412**), and related operations.
 
 ---
 
@@ -230,3 +233,5 @@ Then:
    after **BRA106** (`brain start` + keys in `.env.local`).
 3. For using the brain after deploy, point them to the **Run** category
    (**BRA401** — authentication conventions — is the usual starting point).
+   If they want a chat assistant, **BRA421** shows how to build one in bot
+   mode from the starter example.

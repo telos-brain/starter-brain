@@ -1,7 +1,7 @@
 ---
 name: Managing LLM Costs
 code: BRA212
-version: 12
+version: 13
 description: How to keep LLM spend down in a Telos Brain — aim for 80% cache
   reads (or turn on automatic caching), convert JSON tool data to markdown or
   CSV, treat tool definitions as mini-skills to cut retries, compact older
@@ -30,7 +30,7 @@ used and the turn cap, and the run's LLM cost (`costUsd` on an exported
 run). For OpenRouter, that cost is the sum of billed `usage.cost`
 when every token-bearing message has one; otherwise it uses the organisation
 price list and is unset when that list has no row for the model. Spend limits only
-accumulate when prices exist (or billed cost was persisted).
+accumulate when prices exist (or the provider reported a billed cost).
 
 ---
 
@@ -59,13 +59,13 @@ caching: automatic
 | `caching` value | Behaviour |
 |---|---|
 | `automatic` | Provider automatic prompt cache. **Use this.** |
-| omitted | Historic hand-crafted per-block `cache_control` markers |
+| omitted | Per-block `cache_control` markers placed by the platform |
 | `none` | Suppress all cache markers — only for short, one-shot jobs (e.g. `WF-COMPACT`) |
 
 Applied on Anthropic and xAI; OpenAI ignores it (**BRA210** §6).
 
 - **Claude:** top-level `cache_control` — the API places the breakpoint.
-  `caching: automatic` is required; omitted keeps the older per-block markers.
+  `caching: automatic` is required; omitted uses per-block markers instead.
 - **xAI / Grok:** the API caches by itself. Later turns of the same run stay
   tied to that run unless `caching: none`. Without that tie a follow-up
   often pays full input price. Later turns append to the previous messages
@@ -189,7 +189,7 @@ more than the successful work.
 |---|---|
 | `description` | Why the caller uses this tool, and which neighbouring tool to choose instead. Tight. Full writing rules: **BRA214**. |
 | Parameter `description` | The value to pass. A format, allowed set, or example only when a wrong value fails the call. Leave out case folding and other internals. |
-| Parameter `type` | `int` / `decimal` / `date` / `datetime` so the router coerces before dispatch — parse failures become a clear tool error instead of a bad HTTP call. |
+| Parameter `type` | `int` / `decimal` / `date` / `datetime` so the value is converted before the call — parse failures become a clear tool error instead of a bad HTTP call. |
 | Hidden bindings | Tenant ids, API keys, and run inputs are **not** LLM-facing. Bind them; do not ask the model to copy a UUID. |
 | `response-markdown` | Compact success text. Tell the model what happened and the reference to use next. |
 | `error-markdown` | Name the skill to load (`get_skill BRA215`), then stop. Do not invite a guessed retry. |
@@ -208,7 +208,7 @@ error-markdown: |
   - **BRA208** — categories and ranges
   - **BRA215** — skill file format
 
-  Do not pass `brain_id` — it is harness-injected.
+  Do not pass `brain_id` — the platform supplies it.
 ```
 
 ### Authoring checks
@@ -245,7 +245,7 @@ auto-compaction: 100000
 
 - **Claude:** server-side `compact_20260112`.
 - **OpenAI / xAI:** client-side — the brain's `COMPACTION` workflow runs
-  when the prompt-token threshold is reached (**BRA210** §5).
+  when the prompt-token threshold is reached (**BRA210** §6).
 
 ### On demand
 
@@ -285,21 +285,22 @@ have nothing to call.
 ## 5. Use a cheaper model (Grok is a great choice for cheaper without compromising quality)
 
 Workflows choose a model with `model: provider/model-name` (**BRA210**).
-Omit it and you get Anthropic `claude-sonnet-5-5` — a strong default, not
-a cheap one.
+Omit it and the run uses the brain's default model; with no default set, the
+run fails. Choose the model deliberately rather than defaulting to Claude
+Sonnet, which is strong but not cheap.
 
-**Grok is a great choice for cheaper without compromising quality.** Set
-`XAI_API_KEY` in the brain `.env` (**BRA202**) and:
+**Grok is a great choice for cheaper without compromising quality.** On
+Telos Cloud, use:
 
 ```yaml
 model: telosbrain/xai/grok-4.6
 ```
 
-On Telos Cloud that string uses the **platform Grok key** — do not put
-`XAI_API_KEY` on the brain. Token cost is priced at **double** the official
+That string uses the **platform Grok key** — do not put `XAI_API_KEY` on the
+brain. Token cost is priced at **double** the official
 xAI grok-4.6 short-context API rate (input, output, and cache-read) and
 debited from the organisation's **brain credit**, the same ledger as run
-minutes. Do not add your own price row for `telosbrain`. Direct `xai/grok-4.6` on your
+minutes. Do not add your own price for `telosbrain`. Direct `xai/grok-4.6` on your
 own key is **not** marked up.
 
 Local Docker has no platform key. Use `xai/grok-4.6` (or `xai/grok-4.5`)
@@ -335,7 +336,7 @@ row leaves LLM cost unset — telemetry still shows tokens, but daily /
 monthly spend limits cannot see the spend. For OpenRouter, add rows with
 **provider** `openrouter` and **model** the catalogue id
 (`anthropic/claude-sonnet-5.5`, not the native Anthropic hyphenated id).
-OpenRouter runs that persist billed `usage.cost` do not need a matching row
+OpenRouter runs that report billed `usage.cost` do not need a matching row
 for cost to populate. Local runners and Azure OpenAI are bring-your-
 own-billing: do not add prices for them; LLM cost stays unset.
 Platform credits still apply via runtime minutes. `telosbrain/…` is the
@@ -380,7 +381,7 @@ max-recursion-depth: 5
 ### Per-brain spend ceilings (`brain-compose.yml`)
 
 Daily and monthly LLM spend limits are optional compose fields. Values are
-**USD**; deploy stores them as cents. Omit or leave blank for no limit.
+**USD**. Omit or leave blank for no limit.
 Omitted keys on a later deploy **clear** a previously set limit.
 
 ```yaml

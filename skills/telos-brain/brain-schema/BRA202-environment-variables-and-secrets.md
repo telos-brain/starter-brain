@@ -1,7 +1,7 @@
 ---
 name: Environment Variables, Secrets & API Keys
 code: BRA202
-version: 36
+version: 38
 description: "How a brain's .env variables are uploaded, encrypted and stored; the
   well-known \"system\" keys the platform recognises (LLM provider keys, local
   runner URLs, the brain API key); how to inject a stored secret into an api
@@ -45,12 +45,12 @@ The rule is simple:
   so CI secrets win over a committed file. Only the variables **declared in the
   schema's own `.env`** are uploaded — never your whole shell environment.
 
-Storage semantics: variables are keyed by name per brain and **upserted**
-(replaced, not versioned). Re-deploying with a new value overwrites the old one.
+Variables are keyed by name per brain and **replaced**, not versioned.
+Re-deploying with a new value overwrites the old one.
 
 ```
 .env  ──brain deploy──▶  POST /brains/{instance}/environment-variables
-                         (one upsert per variable, value encrypted at rest)
+                         (one call per variable, value encrypted at rest)
 ```
 
 When cloning a brain (`POST /brains/{instance}/clone`), source environment
@@ -85,7 +85,7 @@ convention** and used automatically:
 | `AZURE_OPENAI_API_VERSION` | uploaded  | Optional Azure OpenAI REST `api-version`. Defaults to `2024-10-21` when omitted (**BRA210**). |
 | `LOCAL_LLM_N_BASE_URL`  | uploaded     | Base URL for local runner N (Ollama, llama.cpp, NVIDIA NIM). Required to use `local_N/…` for chat, and for embeddings when `embedding-model` is `local_N/<model>` (`POST /v1/embeddings`). Example: `LOCAL_LLM_1_BASE_URL=http://host.docker.internal:11434/v1` or `https://<access-hostname>/v1` (**BRA210**, **BRA106** §8). |
 | `LOCAL_LLM_N_API_KEY`   | uploaded     | Optional API key for a secured local runner. Sent as `Authorization: Bearer`. Omit for unsecured Ollama. |
-| `LOCAL_LLM_N_CF_ACCESS_CLIENT_ID` | uploaded | Optional Cloudflare Access Client Id for runner N. Must be paired with `LOCAL_LLM_N_CF_ACCESS_CLIENT_SECRET`. Sent as `CF-Access-Client-Id` in addition to Bearer. Telos-internal only; omit on LAN and on customer brains (**BRA210**). |
+| `LOCAL_LLM_N_CF_ACCESS_CLIENT_ID` | uploaded | Optional Cloudflare Access Client Id for runner N. Must be paired with `LOCAL_LLM_N_CF_ACCESS_CLIENT_SECRET`. Sent as `CF-Access-Client-Id` in addition to Bearer. Omit on LAN. Only use where Cloudflare seeing prompt bodies is acceptable (**BRA210**). |
 | `LOCAL_LLM_N_CF_ACCESS_CLIENT_SECRET` | uploaded | Optional Cloudflare Access Client Secret for runner N. Must be paired with the Client Id. Sent as `CF-Access-Client-Secret`. Never log the value. One of the pair without the other fails a chat run. An embedding call for `embedding-model: local_N/…` is skipped instead, and is not sent. |
 | `LOCAL_LLM_N_AUTO_COMPACTION` | uploaded | Optional local-only prompt-token threshold for runner N when the workflow does not set `auto-compaction`. Cloud models and OpenRouter hops ignore it. See **BRA106** §8. |
 | `DEFAULT_LLM_MODEL`     | uploaded     | Optional default LLM list (`provider/model`, or several separated by commas). Same role as Settings **Default LLM model** and compose `llm-model`. Used when a workflow omits `model:`. A workflow `model:` is the whole run and does not continue into this list. Blank/omitted and no workflow `model:` means the run fails (leftover cloud keys are not a silent default). Compose `llm-model` wins when both are present. See **BRA210**. |
@@ -98,7 +98,7 @@ convention** and used automatically:
 
 ### LLM provider keys use a standard variable name
 
-The model resolver maps a workflow's `model` prefix onto a **standard** variable
+The platform maps a workflow's `model` prefix onto a **standard** variable
 name of the form `<PROVIDER>_API_KEY` (upper-case). So:
 
 - `anthropic/claude-sonnet-5-5` → looks up **`ANTHROPIC_API_KEY`**
@@ -219,7 +219,7 @@ parameters:
     secret: ACME_API_KEY            # value comes from the brain env variable
     value: "Bearer {secret}"        # template: {secret} → decrypted value
 
-  # Ordinary, model-supplied body parameters work exactly as before.
+  # Ordinary, model-supplied body parameters work as usual.
   - name: name
     description: The display name of the widget to create.
 ```
@@ -252,7 +252,7 @@ and inject it:
 ```yaml
 api:
   method: POST
-  path: https://go.telosbrain.com/inbox    # Execution API host the Tool Router can reach
+  path: https://go.telosbrain.com/inbox    # Execution API host the brain can reach
 parameters:
   - name: authorization
     description: This brain's Execution API key.

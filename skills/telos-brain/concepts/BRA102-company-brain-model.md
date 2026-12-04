@@ -1,7 +1,7 @@
 ---
 name: Company Brain Model
 code: BRA102
-version: 1
+version: 2
 description: The foundational model of what a company brain is — its DNA genome,
   the brain-vs-database distinction, and the three learning loops that keep it
   alive and compounding.
@@ -60,6 +60,16 @@ Knowledge graduates up. Alignment flows down. That is the difference between a b
 ## Why the Craft loop is critical
 
 The Memory loop survives because it is automated. The Compass loop survives because it is a meeting. The Craft loop is the orphan — manual, unglamorous, the first thing a busy team skips — and it is the exact layer that stops the brain rotting. A brain without an active Craft loop will drift within weeks.
+
+---
+
+## How the loops map to the brain
+
+| Loop | Where it lives in a Telos Brain |
+|---|---|
+| **Memory** | Blueprints hold what is true now and are updated in place. Journals keep the chronological record of what happened, append-only. Unit-of-work context holds the working record of each job. Runs write to all three as work happens. |
+| **Craft** | Skill books. Learnings and feedback from runs arrive in the inbox and are triaged into skill changes (**BRA414**, **BRA222**). Evals grade runs so patterns surface (**BRA207**). |
+| **Compass** | The DNA, kept in the brain-scoped company blueprint and reviewed by people. Alignment changes flow down as edits that retire skills and blueprint entries. |
 
 ---
 

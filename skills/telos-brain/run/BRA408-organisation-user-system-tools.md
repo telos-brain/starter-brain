@@ -1,12 +1,12 @@
 ---
 name: Organisation User System Tools
 code: BRA408
-version: 2
+version: 3
 description: The in-brain system tools for discovering Organisation members and
-  assigning InboxTasks — list_users and assign_task_to_user. Scoped to the
-  Brain's Organisation via harness-injected BrainId. list_users returns CSV of
+  assigning inbox tasks — list_users and assign_task_to_user. Scoped to the
+  Brain's Organisation automatically. list_users returns CSV of
   name, email, and free-text role profile; assign_task_to_user sets
-  InboxTasks.AssignedTo by member email. For creating a task already assigned,
+  an inbox task's assignee by member email. For creating a task already assigned,
   see add_inbox_task assigned_to in BRA405.
 tools:
   - list_users
@@ -15,18 +15,16 @@ tools:
 
 # Organisation User System Tools
 
-Agents often need to know **who** is in the Organisation and hand an InboxTask
-to a named person. These two system tools cover that without outbound HTTP
-(Clerk is never called from a system tool — name/email come from local Member
-rows; free-text role profiles come from org Membership).
+Agents often need to know **who** is in the Organisation and hand an inbox task
+to a named person. These two system tools cover that without outbound HTTP.
 
 These are ordinary `system` tools (BRA214). Declarations live under
 `tools/organisation/` in the brain schema. This skill lists them in frontmatter
 `tools:` so a workflow that keeps them under `available-tools` can promote them
 via `get_skill` (same pattern as BRA405 / BRA406).
 
-**Scope:** always the Organisation that owns the current Brain
-(`BrainId → Brains.OrganisationId`). Organisation id is never a tool parameter.
+**Scope:** always the Organisation that owns the current Brain. Organisation id
+is never a tool parameter.
 
 ---
 
@@ -35,7 +33,7 @@ via `get_skill` (same pattern as BRA405 / BRA406).
 | Tool | Purpose | Key parameters | Returns |
 |---|---|---|---|
 | **`list_users`** | List active Organisation members | *(none)* | CSV `name,email,role` |
-| **`assign_task_to_user`** | Assign an InboxTask by email | `task_reference`, `email` | Confirmation with task reference |
+| **`assign_task_to_user`** | Assign an inbox task by email | `task_reference`, `email` | Confirmation with task reference |
 
 Intended flow:
 
@@ -50,8 +48,8 @@ Intended flow:
 
 | | |
 | --- | --- |
-| **Purpose** | Discover who can be assigned InboxTasks in this Brain's Organisation |
-| **Parameters** | None — Organisation is resolved from harness `BrainId` |
+| **Purpose** | Discover who can be assigned inbox tasks in this Brain's Organisation |
+| **Parameters** | None — Organisation is resolved from the current Brain |
 | **YAML** | `tools/organisation/list-users.yml` |
 
 ### Returns
@@ -64,11 +62,11 @@ Alice Smith,alice@example.com,Handles triage and expert review
 Bob Jones,bob@example.com,
 ```
 
-| Column | Source |
+| Column | Notes |
 | --- | --- |
-| `name` | `Members.DisplayName` (falls back to email when blank) |
-| `email` | `Members.EmailAddress` |
-| `role` | `Memberships.RoleDescription` — free-text **org-scoped** profile for agents; empty string when unset. **Not** the access-control role (`Admin` / `Member`) |
+| `name` | Member display name (falls back to email when blank) |
+| `email` | Member email address |
+| `role` | Role description — free-text **org-scoped** profile for agents; empty string when unset. **Not** the access-control role (`Admin` / `Member`) |
 
 Only **active** memberships are returned.
 
@@ -83,15 +81,15 @@ role description or email, then assign.
 
 | | |
 | --- | --- |
-| **Purpose** | Set `InboxTasks.AssignedTo` to an active member's email |
+| **Purpose** | Set an inbox task's assignee to an active member's email |
 | **YAML** | `tools/organisation/assign-task-to-user.yml` |
 
 ### Parameters
 
 | Parameter | Required | Notes |
 | --- | --- | --- |
-| `task_reference` | Yes | 8-character lowercase alphanumeric InboxTask reference (`[a-z0-9]{8}`). Never a UUID. |
-| `email` | Yes | Email of an **active** Organisation member. Normalised to lowercase on store. |
+| `task_reference` | Yes | 8-character lowercase alphanumeric inbox task reference (`[a-z0-9]{8}`). Never a UUID. |
+| `email` | Yes | Email of an **active** Organisation member. Normalised to lowercase when saved. |
 
 ### Behaviour
 
@@ -101,9 +99,9 @@ role description or email, then assign.
 3. Validate `email` is a well-formed address of an active member of that
    Organisation. Unknown, inactive, or out-of-org emails return a clear error
    and **write nothing**.
-4. Write the normalised email to `InboxTasks.AssignedTo`.
+4. Save the normalised email as the task's assignee.
 
-Assignment is **storage-only** — no email, push, or in-app notification.
+Assignment is **record-only** — no email, push, or in-app notification.
 
 ### Returns
 
@@ -137,11 +135,11 @@ you are creating the task in the same step — see **BRA405**. Use
 ## Safety and scope
 
 - **Organisation-scoped via Brain.** Never pass Organisation id or Member id.
-- **Active members only.** Soft-deleted memberships are excluded.
+- **Active members only.** Removed memberships are excluded.
 - **References for tasks.** Agents must copy `task_reference` from list/get /
   create output — never invent Guids.
-- **Role profile is AI-readable.** `Memberships.RoleDescription` is injected
-  into prompts via `list_users`; operators edit it in Admin → Users with a
+- **Role profile is AI-readable.** The role description is included
+  in prompts via `list_users`; operators edit it in Admin → Users with a
   helper note that the text is included verbatim in agent prompts.
 
 ---

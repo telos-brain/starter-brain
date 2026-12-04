@@ -1,12 +1,12 @@
 ---
 name: Learning Eval Workflows
 code: BRA207
-version: 15
+version: 17
 description: How to author type EVAL (workflow-run) and TRIGGERED
   (unit-of-work) learning-eval workflows that grade a completed unit of work
   or workflow run, inject telemetry via template tags, persist a 0–100 score
   with set_run_grading, and create inbox learnings with create_inbox_entry —
-  including the Run eval button (type) and automatic enqueue (trigger).
+  including the Run eval button (type) and automatic runs (trigger).
 ---
 
 # Learning Eval Workflows
@@ -66,15 +66,15 @@ tools:
 
 | Field | Required value | Why |
 | --- | --- | --- |
-| `type` | `EVAL` | Identity — shows **Run eval** and is the enqueue target. Do not use `TRIGGERED` for run evals. |
-| `trigger` | omit, or `workflowrun:complete[:<workflow-code>][:<learning-mode>]` | Automatic only. A `low\|medium\|high` qualifier is what enables auto enqueue. See §2.1. |
-| `trigger-mode` | omit for eval | Inbox-only leftover; ignored for eval |
+| `type` | `EVAL` | Identity — shows **Run eval** and is the workflow that button starts. Do not use `TRIGGERED` for run evals. |
+| `trigger` | omit, or `workflowrun:complete[:<workflow-code>][:<learning-mode>]` | Automatic only. A `low\|medium\|high` qualifier is what enables automatic runs. See §2.1. |
+| `trigger-mode` | omit for eval | Inbox-only field; ignored for eval |
 | `tools` | must include `create_inbox_entry` and `set_run_grading` | System tools (BRA405 / BRA406) |
 | `max-runs-per-hour` | elevated (e.g. `500`) | Avoids throttling under batch review |
 
 ### 1.2 Instructions body
 
-Inject the subject run's reference and OTEL telemetry, then instruct the model
+Inject the subject run's reference and full telemetry, then instruct the model
 to grade, create learnings, and **persist the score**:
 
 ```markdown
@@ -151,8 +151,8 @@ the one in scope. The run page shows "Inherited from the inbox entry".
 Leave the key off `WF-UPDATE-SKILL` and the other task workflows. They stay
 brain-scoped even when the entry names an entity.
 
-If the entry was created before this, or the eval run had no entity, the review
-task stays brain-scoped and the server logs a warning with the entry and the
+If the entry has no entity id (for example, the eval run had no entity), the
+review task stays brain-scoped and a warning is logged with the entry and the
 task. Do not fix that by typing the entity name on the entry. Run the eval
 again from the scoped unit of work so a new entry is stored with the id.
 
@@ -168,9 +168,9 @@ Persists the quality score on the **subject** run. Declare under
 | --- | --- |
 | `run_reference` | Required — use **`{{run.reference}}`**, not the `id` UUID inside the telemetry |
 | `grading` | Required — integer 0–100 |
-| `inbox_entry_reference` | Optional — links the grade tag to an InboxEntry |
+| `inbox_entry_reference` | Optional — links the grade tag to an inbox entry |
 
-### 1.4 Deploy and run
+### 1.5 Deploy and run
 
 1. Deploy the brain schema (CLI or Management API) so the workflow and tools are
    uploaded. Bump `version` when changing an existing eval.
@@ -189,7 +189,7 @@ Re-evaluation is allowed — the button can be used again on the same run
 ## 2. Automatic workflow-run eval
 
 `type: EVAL` is enough for the **Run eval** button on every evaluable run.
-Automatic enqueue is a **learning-mode qualifier** on `trigger`. There is no
+Automatic runs need a **learning-mode qualifier** on `trigger`. There is no
 `trigger-mode: automatic` for evals — that field is ignored. Omit `trigger`,
 or leave it unqualified, and the workflow never auto-runs.
 
@@ -212,7 +212,7 @@ trigger:
 
 ### 2.1 Trigger segments
 
-| Pattern | Subject workflows | Automatic enqueue |
+| Pattern | Subject workflows | Runs automatically |
 | --- | --- | --- |
 | *(omit `trigger`)* | — | Never |
 | `workflowrun:complete` | All | Never |
@@ -235,7 +235,7 @@ or exceed the qualifier), matching inbox triggers (**BRA217**).
 
 - When a workflow run reaches `Completed` (one-shot finish, session `complete`,
   or inactivity timeout), every `EVAL` workflow whose **qualified** pattern
-  matches is enqueued.
+  matches is started.
 - Runs of `type: EVAL` workflows are **not** auto-evaluated (prevents
   eval-of-eval loops). The **Run eval** button is also hidden on those runs.
 - Prefer fixing known issues before adding a `:high` (or other) qualifier —
@@ -246,14 +246,14 @@ or exceed the qualifier), matching inbox triggers (**BRA217**).
   ready to auto-eval.
 
 The admin **Run eval** button shows whenever the brain has an `EVAL` workflow
-and the subject run is not itself an eval. Manual enqueue **ignores** the
+and the subject run is not itself an eval. A manual Run eval **ignores** the
 trigger (operator override). `trigger-mode` does not affect either path.
 
 ---
 
-## 3. Unit-of-work eval (existing path)
+## 3. Unit-of-work eval
 
-Still supported and independent of run evals:
+This path is independent of run evals:
 
 ```markdown
 ---
@@ -264,12 +264,12 @@ trigger: unitofwork:complete
 ---
 ```
 
-Instructions use unit-of-work logs, not OTEL. `set_run_grading` applies to
+Instructions use unit-of-work logs, not run telemetry. `set_run_grading` applies to
 **workflow runs** — use it on the run-eval path (`WF-EVAL-RUN`), not the UoW
 convention path, unless you also have a subject run reference.
 
-Starts when `POST /units-of-work/{id}/complete` succeeds. The engine looks up
-workflow code **`WF-EVAL`** by convention. Prefer a separate code
+Starts when `POST /units-of-work/{id}/complete` succeeds. The brain runs the workflow
+with code **`WF-EVAL`** by convention. Prefer a separate code
 (`WF-EVAL-RUN`) for run evals so the two paths do not collide.
 
 ---
@@ -280,7 +280,7 @@ workflow code **`WF-EVAL`** by convention. Prefer a separate code
 | --- | --- | --- |
 | `{{run.reference}}` | `run` | Subject run's 8-character AI-facing reference (for `set_run_grading`) |
 | `{{run.telemetry}}` | `run` | The subject run, same `run` object as Export telemetry. Full messages and thinking |
-| `{{#unitOfWork.context}}` / `{{#unitOfWork.data}}` | `unitOfWork` | Eval run request carries `UnitOfWorkId` |
+| `{{#unitOfWork.context}}` / `{{#unitOfWork.data}}` | `unitOfWork` | The eval run has a unit of work |
 
 Unresolvable tags render blank (BRA204 silent-blank contract). Always put the
 telemetry blocks in the Instructions, not only in the short trigger message.

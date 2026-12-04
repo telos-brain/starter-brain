@@ -1,7 +1,7 @@
 ---
 name: Workflows
 code: BRA217
-version: 20
+version: 21
 description: How to author workflow markdown — frontmatter, types, triggers,
   tools / available-tools, input-tools, LLM execution settings, session
   timeout, external agent deployment, the MCP server URL for a type MCP
@@ -38,7 +38,7 @@ type: RUNNABLE                         # optional; one of TOOL | RUNNABLE | TRIG
 #   - inbox:SKILL_UPDATE
 #   - inbox:WORKFLOW_UPDATE:medium
 # model: anthropic/claude-sonnet-5-5   # optional; provider/model (see BRA210)
-# failover-workflow: WF-BACKUP         # optional; other workflow code in this brain (BRA455)
+# failover-workflow: WF-BACKUP         # optional; other workflow code in this brain (§2a)
 # model: openai/gpt-4o                 # OpenAI
 # model: telosbrain/xai/grok-4.6       # Telos-hosted Grok (brain credit, 2× xAI list)
 # model: xai/grok-4.5                  # xAI / Grok (your key)
@@ -67,7 +67,7 @@ available-tools:
   - create_schema_file
 
 # Pre-called tools — executed automatically at run startup before the
-# AI's first turn. Parameter values support Template Service tags such as
+# AI's first turn. Parameter values support template tags (BRA204) such as
 # {{input.*}} (from the Execution API `variables` map). Omit entirely when unused.
 # input-tools:
 #   - variable: widget_information
@@ -401,8 +401,8 @@ Notes:
   omitted entirely when unset. Do not rely on a platform default being written
   into the request. Nested `run_workflow` children use their own workflow and
   do not inherit the parent's temperature. Claude accepts `0`–`1` and may
-  reject a higher value at the API. Claude thinking has historically required
-  temperature to be omitted or set to `1`; combining another value with
+  reject a higher value at the API. Claude thinking may require temperature
+  to be omitted or set to `1`; combining another value with
   `thinking` may fail at Anthropic. The field is still sent.
 - `top-p`, `top-k`, `min-p`, and `presence-penalty` follow the same omit-when-unset
   rule, and `0` is a real value that is sent. They are not inherited by nested
@@ -440,7 +440,7 @@ Each value is `type-code:parameter-name:match-key`. Two parts are allowed
 | ---- | ------- |
 | `type-code` | Entity type or unit-of-work type code on this brain |
 | `parameter-name` | Incoming key. The match is case-sensitive |
-| `match-key` | `id` matches `Entities.Id` or `UnitsOfWork.Id`. Any other key, including `reference`, is an entity variable or unit-of-work variable. The built-in 8-character Reference column is not used. Names are not used |
+| `match-key` | `id` matches the entity id or unit-of-work id. Any other key, including `reference`, is an entity variable or unit-of-work variable. The built-in 8-character reference is not matched. Names are not used |
 
 `entity: clients:slug:slug` reads a parameter named `slug` and selects the
 `clients` entity whose variable `slug` equals that value.
@@ -456,7 +456,7 @@ Each value is `type-code:parameter-name:match-key`. Two parts are allowed
 | Heartbeat successor | The completed run's client and job. These fields are not read |
 
 The client is resolved first. The job is then resolved only among that
-client's jobs. The first match wins (`CreatedAt`, then `Id`). A malformed
+client's jobs. When several match, the earliest created wins. A malformed
 value fails deploy. An unknown type code matches nothing at run time.
 
 A workflow that sets `entity:` or `unit-of-work:` fails when the caller
@@ -501,7 +501,7 @@ scope: inherit-entry
 ```
 
 The only accepted value is `inherit-entry`. Anything else fails deploy. Omit
-the key and the task stays brain-scoped, which is what existing workflows do.
+the key and the task stays brain-scoped.
 
 What the engine does:
 
@@ -606,20 +606,20 @@ deployment-type: elevenlabs_conversational_ai
 
 Notes:
 
-- `deployment-type` is a discriminator, not a check-constrained enum. Presence
-  of `elevenlabs_conversational_ai` is what the ElevenLabs deployment handler
-  matches on.
+- `deployment-type` is free text, not a fixed list. The value
+  `elevenlabs_conversational_ai` is what triggers the ElevenLabs deployment.
 - The brain must have **one** connector with `type: elevenlabs` (BRA209). The
-  handler reads the `api-key` parameter's `secret:` when set, otherwise
+  deploy uses the `api-key` parameter's `secret:` when set, otherwise
   `CONNECTOR_{connectorId}_CLIENT_SECRET`, as the `xi-api-key`.
-- On first deploy, omit `elevenlabs-agent-id`. The handler `POST`s
+- On first deploy, omit `elevenlabs-agent-id`. The deploy `POST`s
   `/v1/convai/agents/create` and writes the returned id back on the workflow.
   Run `brain extract` afterwards so the id is in the YAML; later deploys
   `PATCH` the existing agent.
 - A later YAML deploy that omits `elevenlabs-agent-id` will clear the stored
-  id (absent optional fields persist as null).
+  id.
 - Injected skill codes are resolved to full markdown at deploy time and
-  appended to `workflow.Instructions` — ElevenLabs has no Telos skill codes.
+  appended to the instructions sent to ElevenLabs — ElevenLabs has no Telos
+  skill codes.
 - Omit both keys entirely when unused — never write `null` or empty string.
 
 ---

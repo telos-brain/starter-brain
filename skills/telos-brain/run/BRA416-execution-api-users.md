@@ -1,7 +1,7 @@
 ---
 name: "Execution API: Users and user variables"
 code: BRA416
-version: 4
+version: 5
 description: How to add, update, and remove brain users on the Execution API,
   and how their encrypted variables are written. Covers users.yml, which
   upserts names and emails and never contains variable values. There is no
@@ -31,7 +31,7 @@ Tenancy is implicit (**BRA401**). Do not send a brain id.
 | Email | Trimmed and stored lower-case. Unique among live users in the brain | — |
 | Value | — | Encrypted at rest. Write-only |
 | Limits | Name and email, 255 characters | Key, 255 characters |
-| Removed email | The row is hidden. Adding the same email again creates a **new** id | Removed with the user |
+| Removed email | The user is hidden. Adding the same email again creates a **new** id | Removed with the user |
 
 There is no list or get endpoint. A caller that needs the id keeps the `id`
 returned by add or update.
@@ -104,7 +104,7 @@ An unknown email is `404` with `No user with email '…' was found.`
 
 ## `DELETE /users?email=`
 
-Soft-deletes the user and that user's variables.
+Removes the user and that user's variables.
 
 ```http
 DELETE /users?email=jane@example.com
@@ -114,7 +114,7 @@ Authorization: Bearer <brain-api-key>
 `204 No Content` on success. An unknown email is `404`. A missing or invalid
 email is `400`.
 
-Adding that email again creates a new user id. Old variable rows stay deleted.
+Adding that email again creates a new user id. The old variables are not restored.
 
 ---
 
@@ -144,11 +144,11 @@ Adding that email again creates a new user id. Old variable rows stay deleted.
 
 `{connectorId}` is the connector GUID. Connect on the admin Connectors page
 writes these keys for the linked member. The brain user is linked to the
-Clerk member when the emails match and that member can use this brain through
+Telos Brain member when the emails match and that member can use this brain through
 MCP: they are an Admin of the brain's organisation, or a Member with Full or
 McpOnly access. The link is set when the brain user is added and when the
 member later gains that access. Without it, Connect does not store a key.
-Dispatch reads the keys for the run's acting user and fails closed when there
+A tool call uses the keys of the run's acting user, and fails closed when there
 is no acting user or the secret is missing (**BRA209**).
 
 A tool parameter `user:` names one of these variables (or `id` for the acting

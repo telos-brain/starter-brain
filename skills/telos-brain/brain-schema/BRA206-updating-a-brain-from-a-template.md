@@ -1,7 +1,7 @@
 ---
 name: Updating a Brain from a Template
 code: BRA206
-version: 9
+version: 11
 description: How to update an existing brain's configuration from a source
   (template) brain via the Management API — POST
   /brains/{targetInstance}/update-from/{sourceInstance} — including version
@@ -44,7 +44,7 @@ X-Telos-Api-Key: <organisation-api-key>
 | Tenant scope | Both brains must belong to the caller's organisation |
 | Body | None — path parameters alone identify source and target |
 
-Both path segments are organisation-scoped DNS slugs (`InstanceName`), not GUIDs.
+Both path segments are organisation-scoped DNS slugs (the brain's instance name), not GUIDs.
 
 ### Response `200 OK` or `409 Conflict`
 
@@ -132,7 +132,7 @@ redeploy):
 | Layer | Matched by | Notes |
 |---|---|---|
 | Skill books | `code` | Categories reconciled even when the book itself conflicts (skills are independently versioned) |
-| Skills | `code` | Embeddings copied or nullified — see §4 |
+| Skills | `code` | Embeddings copied or cleared — see §4 |
 | Tool groups | `name` | Upserted by name (not independently versioned) |
 | Tools | `name` | Parameters replaced wholesale when the tool is Created/Updated |
 | Workflows | `code` | Tool lists replaced wholesale when the workflow is Created/Updated; tools re-linked by **name** on the destination |
@@ -151,7 +151,7 @@ also versionless. A journal that already has entries is reported as
 | Connectors | `name` | Parameters replaced wholesale. Destination-only connectors are left alone. Runtime-discovered OAuth endpoints (`authorization-url` / `token-url` / `oauth-scope`) are kept when the source omits them. |
 | Entity types | `code` | Variable keys reconciled (keys absent from the source are removed) |
 | Unit-of-work types | `code` | Variable keys reconciled (keys absent from the source are removed) |
-| Journals | `code` | Definition (name, description, scope, prefix) is updated only when the destination journal has no entries. A journal that has entries is left unchanged. `NextEntryNumber` is never taken from the template. Destination-only journals are left alone. |
+| Journals | `code` | Definition (name, description, scope, prefix) is updated only when the destination journal has no entries. A journal that has entries is left unchanged. The journal's entry counter is never taken from the template. Destination-only journals are left alone. |
 
 ---
 

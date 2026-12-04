@@ -1,7 +1,7 @@
 ---
 name: "Management API: Cost series"
 code: BRA302
-version: 5
+version: 6
 description: How to read daily cost rows for one Brain over a required date
   range — GET /brains/{instance}/cost-series — so an organisation API key
   caller can graph LLM cost, derived brain-minute cost, tokens, minutes, and
@@ -21,7 +21,7 @@ Authenticate with **BRA301**. Do not use the per-brain Execution API key.
 
 `GET /brains/{instance}/costs` is a different contract. That route backs the
 admin costs page (optional dates, status, paging, and `group_by=none` meaning
-one row per run). This skill does not change it. Here `group_by=none` means
+one row per run). Here `group_by=none` means
 **one row per calendar day**.
 
 ---
@@ -113,10 +113,10 @@ needs a continuous axis.
 |---|---|---|
 | `date` | string | Brain-local calendar day, `yyyy-MM-dd`. |
 | `llmCostCents` | number or **null** | Sum of each run's LLM cost, in US cents. **Null means no pricing data**, not free. A real zero-cost bucket is `0`. Null is present in the JSON; do not treat a missing field as null. |
-| `brainCostCents` | number | Active runtime minutes times the brain's current cents-per-minute rate. Derived at read time. Not a credit-ledger debit. |
-| `totalTokens` | number | Sum of uncached input + output + cache reads + cache writes on the run (`TotalInputTokens + TotalOutputTokens + TotalCacheReadTokens + TotalCacheWriteTokens`). Not re-summed from messages. |
-| `totalMinutes` | number | Active runtime seconds divided by 60. Fractional. That time is thread time, not wall-clock, so a sync run can have LLM cost and `0` minutes. |
-| `embeddingCount` | number | Sum of run-level `EmbeddingCount`. Do not re-sum messages. |
+| `brainCostCents` | number | Active runtime minutes times the brain's current cents-per-minute rate. Calculated when you read it. It is not the amount debited from credit. |
+| `totalTokens` | number | Sum of each run's uncached input, output, cache-read, and cache-write tokens. |
+| `totalMinutes` | number | Active runtime seconds divided by 60. Fractional. That time counts active processing only, not wall-clock time, so a sync run can have LLM cost and `0` minutes. |
+| `embeddingCount` | number | Sum of the embeddings recorded on each run. |
 
 `llmCostCents` stays null only when **every** run in the bucket has no LLM
 price. Mixed unpriced and priced runs sum the priced rows.
@@ -182,7 +182,7 @@ The date is the Brain's `TIMEZONE` environment variable (IANA, for example
 local midnight stays on that local day even when UTC is still the previous day.
 
 Every status is included. Simulations and nested child runs are included.
-Soft-deleted runs are not. Runs whose workflow is missing are left out only
+Deleted runs are not. Runs whose workflow is missing are left out only
 when `group_by=workflow`. Filters, when set, are applied before grouping, so
 every metric is computed over the filtered runs only. There is no credit-balance
 or statement data on this route; brain cost is the minute formula above, using

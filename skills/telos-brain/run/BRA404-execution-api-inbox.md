@@ -1,7 +1,7 @@
 ---
 name: "Execution API: Inbox Entries & Tasks"
 code: BRA404
-version: 12
+version: 13
 description: How to create, list, read and update inbox entries and their tasks
   via the Execution API — the learning-signal intake surface. Covers the entry and
   task lifecycles, inbox trigger matching (entry create vs task auto-run), learning
@@ -56,11 +56,11 @@ example workflow: `WF-INBOX-ENTRY-CONTEXT`.
 ## Inbox triggers (two stages)
 
 Triggers live on **workflows** (`trigger:` in frontmatter — see BRA217), not
-on the task row. Inbox work uses them in two distinct stages:
+on the task. Inbox work uses them in two distinct stages:
 
 | Stage | When | What is matched | Outcome |
 | --- | --- | --- | --- |
-| **Entry create** | `POST /inbox` / `create_inbox_entry` with status `PENDING` | Each `TRIGGERED` workflow's `inbox:…` pattern against the **entry's `routingType`**, the brain's **`learning-mode`**, and the entry's **`weight`** | Matching workflows each get a new `InboxTask` (`PENDING`, linked to that workflow) |
+| **Entry create** | `POST /inbox` / `create_inbox_entry` with status `PENDING` | Each `TRIGGERED` workflow's `inbox:…` pattern against the **entry's `routingType`**, the brain's **`learning-mode`**, and the entry's **`weight`** | Matching workflows each get a new inbox task (`PENDING`, linked to that workflow) |
 | **Task auto-run** | A `PENDING` task that has a linked workflow is picked up | That **task's linked workflow** only — does it have an inbox trigger whose learning-mode qualifier, optional weight threshold, and optional fifth-segment routing code are satisfied (weight / routing are the parent entry's **current** values)? | Yes → `PENDING → RUNNING` and the workflow runs. No → `PENDING → AWAITING_APPROVAL` |
 
 ### Stage 1 — which tasks get created
@@ -89,8 +89,8 @@ inbox:*:high:10:SKILL_UPDATE
   when the brain's `learning-mode` **meets or exceeds** the qualifier.
   Unqualified inbox triggers always pass the learning-mode check (including when
   the brain mode is omitted / off).
-- Optional fourth segment is a positive integer **weight threshold** (BRA333).
-  The trigger fires only when the entry's `Weight` **meets or exceeds** that
+- Optional fourth segment is a positive integer **weight threshold**.
+  The trigger fires only when the entry's `weight` **meets or exceeds** that
   value. Absent fourth segment defaults to no weight gate (always fires,
   regardless of weight). The fourth segment is only valid when the third
   (learning-mode) segment is also present.
@@ -110,7 +110,7 @@ inbox:*:high:10:SKILL_UPDATE
 ### Stage 2 — whether a PENDING task auto-runs
 
 Once a task exists, **the workflow already linked on that task is authoritative**
-(via `WorkflowId` / `workflow_code`). The processor does **not** re-match the
+(its `workflow_code`). Auto-run does **not** re-match the
 entry's routing type.
 
 - Auto-run when the linked workflow has **at least one** `inbox:…` trigger whose
@@ -161,10 +161,10 @@ or `→ CANCELLED` from any non-terminal state.
 
 ### `POST /inbox` — add an entry
 
-Creating an entry **also runs stage-1 inbox trigger matching in the same atomic
-write**: every `TRIGGERED` workflow whose `inbox:…` pattern matches the entry's
+Creating an entry **also runs stage-1 inbox trigger matching in the same
+request**: every `TRIGGERED` workflow whose `inbox:…` pattern matches the entry's
 `routingType`, learning-mode qualifier, and weight threshold gets a `PENDING`
-`InboxTask` linked to that workflow. The response therefore includes any tasks
+inbox task linked to that workflow. The response therefore includes any tasks
 generated for the entry. Whether those tasks auto-run is decided later (stage 2)
 from each task's linked workflow (learning mode + the entry's current weight) —
 see [Inbox triggers](#inbox-triggers-two-stages).
@@ -196,8 +196,8 @@ GET /inbox?status=PENDING&created_since=2026-07-01T00:00:00Z
 
 | Query param | Notes |
 |---|---|
-| `status` | Optional. Filters to one entry status. Omitted: open, unclustered entries only (`PENDING` / `PROCESSED`, `ClusterId` null). |
-| `created_since` | Optional ISO 8601 lower bound (`CreatedAt >= created_since`), for polling since a last poll. |
+| `status` | Optional. Filters to one entry status. Omitted: open, unclustered entries only (`PENDING` / `PROCESSED`, not in a cluster). |
+| `created_since` | Optional ISO 8601 lower bound (entries created at or after `created_since`), for polling since a last poll. |
 
 Response `200 OK` — a summary array (most recent source event first). The `body`
 is **excluded** from the list to keep polling payloads lean.

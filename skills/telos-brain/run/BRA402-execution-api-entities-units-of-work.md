@@ -1,7 +1,7 @@
 ---
 name: "Execution API: Entities & Units of Work"
 code: BRA402
-version: 7
+version: 8
 description: How to create, list, update, and delete entities, and how to
   create, list, read, and complete units of work via the Execution API —
   including paged lists, optional variable inclusion, sensitive-value masking,
@@ -117,7 +117,7 @@ Response `200 OK` with the updated entity (`variables` omitted), or `404 Not Fou
 
 ### `DELETE /entities/{id}` — delete an entity
 
-Soft-delete. Sets status to `deleted` and hides the row. Response `204 No Content`. A missing or already-deleted id is `404 Not Found`.
+Soft-delete. Sets status to `deleted` and hides the entity. Response `204 No Content`. A missing or already-deleted id is `404 Not Found`.
 
 ### `GET /entities/{id}/variables` — read an entity's variables
 
@@ -315,7 +315,7 @@ Response `201 Created` (no body), or `404 Not Found`.
 
 ### `POST /units-of-work/{id}/complete` — mark complete
 
-Transitions the unit of work to `Complete`, sets `completedDate`, and **atomically** enqueues the learning-eval workflow as a background job. If the enqueue fails, the status change is rolled back — the two never partially commit.
+Transitions the unit of work to `Complete`, sets `completedDate`, and starts the learning-eval workflow in the background. If the eval cannot be started, the unit of work keeps its previous status.
 
 **Idempotent** — completing an already-complete unit of work returns `200 OK` with no side effects (no duplicate eval).
 

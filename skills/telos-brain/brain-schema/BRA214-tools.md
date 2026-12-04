@@ -1,7 +1,7 @@
 ---
 name: Brain Schema Tools
 code: BRA214
-version: 22
+version: 25
 description: How to author tool groups and tool YAML — caller-facing
   descriptions, api, mcp, system, workflow, and native tools, optional
   execution-mode (sync or async) on a workflow tool, manage_tool_call
@@ -183,7 +183,8 @@ list / get / update entries and tasks by **reference** (never UUID) — are
 documented in BRA405. Run grading (`set_run_grading`) is documented in BRA406;
 learning-eval authoring that uses it is in BRA207. Image URL transcription
 (`transcribe_image`) is documented in BRA412. Product feedback
-(`send_feedback`) is documented in BRA420.
+(`send_feedback`) is documented in BRA420. The current local date and time
+(`get_current_date_and_time`) is documented in BRA423.
 
 **Workflow tool** (routes to another workflow in the same brain):
 
@@ -250,7 +251,7 @@ parent's tool result and is not replaced when the child finishes.
 the result. `message` sends `text` to that run and starts its next turn.
 `abort` stops its current turn. A workflow may address only its own child.
 An MCP caller may address any run in that brain. The full contract, including
-bot runs, is **BRA403**. `send_to_user` is **BRA419**.
+bot runs, is **BRA403**. `send_to_user` is **BRA419**. `set_reminder` is **BRA422**.
 
 `requires-approval` still pauses before the child starts (**BRA218**). After
 approval, this setting applies. Public `/run/sync`, `/run/async`, and
@@ -357,7 +358,7 @@ parameters:
     type: string
 
   # Use a non-string type when the target API expects a typed JSON value.
-  # Agents always supply strings; the Tool Router coerces before dispatch.
+  # Agents always supply strings; the brain coerces them before dispatch.
   - name: order
     description: Sort order for the action.
     type: int
@@ -502,8 +503,8 @@ reject a missing argument at dispatch.
 
 #### Parameter `type` (outbound coercion)
 
-`type` declares the value type the Tool Router places on the outbound request
-(POST JSON body or GET query string). Agents always emit strings; the router
+`type` declares the value type the brain places on the outbound request
+(POST JSON body or GET query string). Agents always emit strings; the brain
 converts the resolved value (model argument **or** hardcoded `value`) before
 dispatch so typed APIs receive numbers, dates, or nested JSON rather than `"1"`
 or a quoted array.
@@ -596,7 +597,7 @@ parameters:
     entity: organisationId             # inject the current entity's value for this variable
 ```
 
-- `entity:` names an **entity variable key**. At dispatch the router looks up the
+- `entity:` names an **entity variable key**. At dispatch the brain looks up the
   value for that key on the run's current entity (the entity the workflow run is
   scoped to) and injects it under `param` (the target key).
 - Like `secret` and `value`, an `entity`-bound parameter is **hidden from the
@@ -629,7 +630,7 @@ parameters:
     unitofwork: jobId                  # inject the current unit of work's value for this variable
 ```
 
-- `unitofwork:` names a **unit-of-work variable key**. At dispatch the router
+- `unitofwork:` names a **unit-of-work variable key**. At dispatch the brain
   looks up the value for that key on the run's current unit of work (the unit of
   work the workflow run is scoped to) and injects it under `param`.
 - The parameter is **hidden from the LLM**. `header:` still chooses placement
@@ -657,7 +658,7 @@ parameters:
 ```
 
 - `input:` names a key in the merged input bag (case-insensitive). At dispatch
-  the router injects that value under `param`.
+  the brain injects that value under `param`.
 - Like `entity` and `unitofwork`, an `input`-bound parameter is **hidden from
   the LLM**.
 - **If the run has no value for the key** (or the value is blank), behaviour
@@ -671,7 +672,7 @@ parameters:
 
 #### Binding a parameter to an acting user's variable
 
-A parameter can pull its value from the **acting brain user** (BRA512).
+A parameter can pull its value from the **acting brain user** (**BRA416**).
 Declare a `user:` field naming that user's variable. `secret:` on the same
 tool is still a brain environment variable.
 
@@ -853,15 +854,15 @@ An invalid expression fails deploy. It is compiled then, not on the first call.
 
 A baked result can feed `response-markdown`. Object fields are `result.<field>`. An array is `result.items` and `result.count`. A scalar is `result.value`. A missing field is blank. See BRA204 §3.5.
 
-### What went wrong on get_salon_snapshot
+### Common mistake: the API takes its own query
 
-The tool YAML was already `query-mode: jmespath` with `query-param: query`. That is the whole implementation. The caller passes `query` as `salons[].name`. The brain strips it and slices the JSON.
+For `get_salon_snapshot`, `query-mode: jmespath` with `query-param: query` is the whole implementation. The caller passes `query` as `salons[].name`. The brain strips it and slices the JSON.
 
-The API then grew its own `query` parameter: a blank value returned the whole document, and an invalid expression was an API error. An example `query: salons[?name=='Test Salon A'].name` was treated as the tool's query. Through the brain that parameter never arrives, a blank call returns the schema rather than the snapshot, and a baked expression naming one salon would run on every call and is rejected beside `query-mode`.
+Do not also give the API its own `query` parameter, where a blank value returns the whole document and an invalid expression is an API error. Do not treat an example such as `query: salons[?name=='Test Salon A'].name` as the tool's query. Through the brain that parameter never arrives, a blank call returns the schema rather than the snapshot, and a baked expression naming one salon would run on every call and is rejected beside `query-mode`.
 
 ### Limits
 
-Defaults, overridable under `ToolQuery` in configuration: expression 2000 characters, evaluation 2 seconds, output 100,000 characters. Over the output limit the call returns an error and does not return truncated JSON. Suggest a slice (`[:50]`) or fewer fields. A result of JSON null is the literal `null`.
+Expression 2000 characters, evaluation 2 seconds, output 100,000 characters. Over the output limit the call returns an error and does not return truncated JSON. Suggest a slice (`[:50]`) or fewer fields. A result of JSON null is the literal `null`.
 
 ### Cheat sheet
 

@@ -1,7 +1,7 @@
 ---
 name: Connectors
 code: BRA209
-version: 28
+version: 29
 description: "How to author connector YAML files for external services (OAuth 2,
   API key, none, or caller-jwt). Covers file layout, brain-compose registration, optional
   platform type (e.g. elevenlabs), parameter declarations vs secret storage,
@@ -25,8 +25,7 @@ brain can authenticate to and call — a REST API base URL or an MCP server
 endpoint. Connectors are configuration-as-code files under `connectors/`, listed
 from `brain-compose.yml`, and deployed with `brain deploy`.
 
-This skill is the authoring guide. The full schema reference also lives in
-**BRA209**. Secret storage and `.env` upload are in **BRA202**. Runtime
+This skill is the authoring guide and the full schema reference. Secret storage and `.env` upload are in **BRA202**. Runtime
 schema edit tools are in **BRA203**.
 
 ---
@@ -37,7 +36,7 @@ schema edit tools are in **BRA203**.
 |---|---|---|
 | **Connector YAML** | `connectors/{name}.yml` | Name, URL, auth type, scope, **declared** auth parameters |
 | **Parameter values** (client id, client secret) | Brain environment variables (from `.env` / Management API) | Encrypted secrets — **never** in the YAML. Same store for `scope: brain` and `scope: user` |
-| **API key and OAuth tokens** | Brain token row when `scope` is `brain`. User variables when `scope` is `user` (**BRA416**) | The person's key or tokens. A shared header from a brain environment variable is still sent (`request-defaults` `secret:`, or a tool parameter `secret:` with `header:`) |
+| **API key and OAuth tokens** | Stored by the brain with the connector when `scope` is `brain`. User variables when `scope` is `user` (**BRA416**) | The person's key or tokens. A shared header from a brain environment variable is still sent (`request-defaults` `secret:`, or a tool parameter `secret:` with `header:`) |
 
 Connectors are **configuration**. Tokens are **runtime state**. Mixing them
 (e.g. stuffing tokens into environment variables as free-form keys) is
@@ -132,8 +131,8 @@ value is:
 |---|---|
 | `elevenlabs` | ElevenLabs Conversational AI. Pair with a workflow that sets `deployment-type: elevenlabs_conversational_ai` (**BRA217**). Bind the `xi-api-key` with `secret:` on the `api-key` parameter (or omit `secret:` to use the connector's default client-secret variable). |
 
-A brain should declare **at most one** connector of each platform type. The
-deployment handler picks the first by name and logs a warning if several match.
+A brain should declare **at most one** connector of each platform type. If
+several match, the first by name is used and a warning is logged.
 
 This is **not** the same field as a workflow's `type` (`TOOL` / `RUNNABLE` / …)
 or a tool's execution block.
@@ -141,7 +140,7 @@ or a tool's execution block.
 ### Parameters vs secrets
 
 - **`parameters`** declare *what* credentials the connector needs (metadata for
-  UI, deploy, and future OAuth wiring).
+  the admin UI, deploy, and OAuth).
 - **Values** are stored as brain environment variables (encrypted at rest) —
   upload them via `.env` on deploy (**BRA202**) or the Management API secrets
   endpoint. For **api-key** auth, bind the key with `secret:` on the `api-key`
@@ -171,8 +170,8 @@ https://go.telosbrain.com/oauth/callback
 
 Register that value as the **Web application** redirect URI in the provider
 console before clicking Connect. Local development uses the
-same path on the configured Management API origin (typically the Vite proxy,
-e.g. `http://localhost:50406/oauth/callback`).
+same path on the local Management API origin
+(e.g. `http://localhost:50406/oauth/callback`).
 
 ### OAuth captures (extra values after Connect)
 
@@ -267,7 +266,7 @@ request-defaults:
   `entity:`, `unitofwork:`, `user:`, or `input:` injects the default. The
   model does not see that parameter. `accept`, `tenant-id`, `orgId`,
   `apiKey`, `jobId`, and `caller` in the example above stay hidden.
-- **`entity:`** names an entity variable key. At dispatch the router reads
+- **`entity:`** names an entity variable key. When the tool is called, the brain reads
   that key on the run's current entity. **`unitofwork:`** reads the current
   unit of work. **`user:`** reads the acting brain user (`id` is the user's
   id; any other name is that user's variable). **`input:`** reads the run's
@@ -294,9 +293,7 @@ request-defaults:
   value is sent as a string. The body or query key is `name` unless `header:`
   sends it as that header.
 - **`description:`** is the text the model sees for a shown default, the
-  same role as a tool parameter `description`. It is stored with the other
-  request-default fields in the connector's `RequestDefaults` JSON. Leave
-  it out and the model is told only where the value is sent: `Sent as the
+  same role as a tool parameter `description`. Leave it out and the model is told only where the value is sent: `Sent as the
   Xero-Tenant-Id header.` when `header:` is set, or `Sent as {name}.` when
   it is not. A `description` on a hidden default is stored and round-trips,
   and is not shown.
@@ -508,9 +505,9 @@ are in **BRA106**.
 
 Use `type: elevenlabs` so workflow deployment can find this connector. Auth is
 normally `api-key`. Name the `.env` variable with `secret:` on the `api-key`
-parameter (same field as tools). When `secret:` is omitted the handler falls
+parameter (same field as tools). When `secret:` is omitted the platform falls
 back to `CONNECTOR_{connectorId}_CLIENT_SECRET`. Never put the key in the YAML.
-The handler calls `https://api.elevenlabs.io` and sets `xi-api-key` on the
+Deployment calls `https://api.elevenlabs.io` and sets `xi-api-key` on the
 request.
 
 ```yaml
@@ -595,7 +592,7 @@ description: Lists widgets from the Acme API.
 api:
   method: GET
   path: /v1/widgets          # optional relative path on the connector base URL
-  connector: example-api-key # optional — Connectors.Name for this brain
+  connector: example-api-key # optional — the connector `name` in this brain
 ```
 
 Write `{parameter-name}` in `path` to put a parameter in the URL
@@ -610,8 +607,8 @@ mcp:
   connector: example-none    # optional — or use server-url / server instead
 ```
 
-At API dispatch the Tool Router resolves the connector URL (+ optional path),
-validates it with SSRF guards, and injects that connector's `auth-type`
+At API dispatch the platform resolves the connector URL (+ optional path),
+validates it against unsafe destinations (SSRF), and injects that connector's `auth-type`
 (OAuth2 Bearer, API key, or caller JWT). Shared extra headers and params
 come from `request-defaults` and from `oauth-captures` → `header:`. A
 request-default with `secret:`, `value:`, `entity:`, `unitofwork:`, `user:`,
@@ -633,12 +630,12 @@ query, body, and path placement for tool parameters is **BRA214**.
 On `brain deploy`:
 
 1. The CLI uploads schema files (including `connectors/*.yml` when listed).
-2. The server parses the compose `connectors:` list and upserts each connector
-   by `(BrainId, Name)`.
+2. The server reads the compose `connectors:` list and creates or updates each
+   connector by `name`.
 3. Declared parameters are **replaced wholesale** for that connector.
 4. There is **no version field** — a redeploy always applies the incoming
-   Name / Url / UrlEnv / AuthType / Type / Scope / ApiKeyHeader /
-   parameters (including each parameter's `secret:`) (upsert-always, like entity types).
+   `name`, `url`, `url-env`, `auth-type`, `type`, `scope`, `api-key-header`, and
+   `parameters` (including each parameter's `secret:`), the same as entity types.
 
 Validate with `npm run deploy:dry` before deploying.
 

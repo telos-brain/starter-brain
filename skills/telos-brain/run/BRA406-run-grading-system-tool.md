@@ -1,10 +1,10 @@
 ---
 name: Run Grading System Tool
 code: BRA406
-version: 4
+version: 5
 description: The set_run_grading system tool — how eval workflows
   persist a 0–100 quality score on a run (and optionally link an
-  InboxEntry) so the admin console can show traffic-light grades and grading
+  inbox entry) so the admin console can show traffic-light grades and grading
   trends. Identity is by 8-character run reference from {{run.reference}}.
 tools:
   - set_run_grading
@@ -41,7 +41,7 @@ linked inbox finding, see **BRA405** (`create_inbox_entry`).
 | --- | --- | --- |
 | `run_reference` | Yes | Subject run's **8-character reference** (`[a-z0-9]{8}`). In a `workflowrun:complete` eval, pass the literal value from **`{{run.reference}}`**. Do **not** use a shortened id from `{{run.telemetry}}` (`runId`) — that is not the AI-facing reference. |
 | `grading` | Yes | Integer **0–100** inclusive (string or number JSON both accepted). |
-| `inbox_entry_reference` | No | Reference of an InboxEntry that explains the grade (typically the primary learning just created). If supplied but not found, the tool errors and **writes nothing**. |
+| `inbox_entry_reference` | No | Reference of an inbox entry that explains the grade (typically the primary learning just created). If supplied but not found, the tool errors and **writes nothing**. |
 
 ### Behaviour
 
@@ -79,7 +79,7 @@ Canonical workflow: **`WF-EVAL-RUN`** (`workflows/WF-EVAL-RUN.md`).
 | Surface | Behaviour |
 | --- | --- |
 | Run list / detail | Traffic-light grade when a score is set (green ≥ 80, orange 50–79, red &lt; 50). Click opens the linked inbox entry when one was supplied. |
-| Workflow detail → Grading tab | Daily average of graded runs as a time-series chart (`GET …/workflows/{code}/grading`). |
+| Workflow detail → Grading tab | Daily average of graded runs as a time-series chart. |
 
 Ungraded runs show no tag and do not appear in the chart.
 

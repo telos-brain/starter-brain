@@ -1,7 +1,7 @@
 ---
 name: Tool Audit and Approval
 code: BRA218
-version: 6
+version: 7
 description: How an optional audit block on a tool records the call on Pro and
   Enterprise, and how requires-approval pauses the run until a person approves
   or declines. Load this when adding audit config, explaining a paused run, or
@@ -37,7 +37,7 @@ member.
 
 The check runs before the tool executes, on API, MCP, system, and workflow
 tools, on nested `run_workflow`, on pre-called input-tools, and on MCP
-`tools/call`. It runs after the simulation check.
+`tools/call`.
 
 ## 2. Authoring the block
 
@@ -75,7 +75,7 @@ organisation Admin opens the audit log to decide.
 
 `title` and `body` are rendered **before** the tool runs. `{{result.*}}` is
 empty. `{{arguments.key}}` is that call's arguments (case-insensitive). The
-same Template Service scopes as elsewhere (`entity`, `unitOfWork`, `input`,
+same template scopes as elsewhere (`entity`, `unitOfWork`, `input`,
 `inboxEntry`) are available. `{{arguments.*}}` is for this block only. It is
 not populated in workflow Instructions or in `response-markdown`.
 
@@ -100,7 +100,7 @@ requires a reason.
 
 ## 4. Who is emailed, and who may decide
 
-Email uses the same Postmark path as invites. If Postmark is not configured,
+Email is sent the same way as invitations. If email sending is not configured,
 the email is skipped. The row is still written and the run still pauses.
 
 Recipients, deduplicated by address:
@@ -136,8 +136,8 @@ again on approve; the run continues. Declining still supplies the declined
 text. OpenAI and xAI web search run inside the provider and are not a separate
 audited call.
 
-Resume is queued on that brain's own queue. It does not use the scheduled-run
-queue. A second resume does nothing while the first is still running.
+Resume starts shortly after the decision and does not wait behind scheduled
+runs. A second resume does nothing while the first is still running.
 
 `manage_tool_call` does not treat "Awaiting approval." as the tool's
 answer. While the audit is still pending it says the tool is waiting. Once
@@ -162,6 +162,6 @@ Status colours: Pending amber, Approved green, Declined red, Recorded neutral.
 
 ## 7. Retention
 
-The midday message-retention job clears stored **parameters** once
-`RetainUntilUtc` has passed. Title, body, status, actors, and timestamps stay.
-The audit row is not deleted. Message deletion is unchanged.
+Stored **parameters** are cleared once the brain's message-retention period
+has passed. This is checked daily at midday. Title, body, status, actors, and
+timestamps stay. The audit row is not deleted.

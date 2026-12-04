@@ -1,19 +1,20 @@
 ---
 name: Using Bot Mode
 code: BRA421
-version: 2
+version: 4
 description: How to build a bot on Telos Brain — a multi-turn conversation
   workflow, an async task workflow that does the work, send_to_user as the
-  only text the user sees, and the app UI that stores callback deliveries.
-  Includes how to resume a bot with the resume API after the session times
-  out. The HTTP contract is BRA403. The tool contract is BRA419.
+  only text the user sees, set_reminder to wake the same run later, and the
+  app UI that stores callback deliveries. Includes how to resume a bot with
+  the resume API after the session times out. The HTTP contract is BRA403.
+  The tool contracts are BRA419 and BRA422.
 ---
 
 # Using Bot Mode
 
 Bot mode is a chat. The user takes many turns, and the bot takes many turns, on one run. The run id is the session. The brain does not draw the screen. The app stores what the bot sends and renders its own interface.
 
-This skill is how those pieces fit together, and how the screen should behave. The HTTP contract (start, continue, callback URL, child hand-over, resume) is **BRA403**. The `send_to_user` tool is **BRA419**. Workflow and tool authoring are **BRA217** and **BRA214**.
+This skill is how those pieces fit together, and how the screen should behave. The HTTP contract (start, continue, callback URL, child hand-over, resume) is **BRA403**. The `send_to_user` tool is **BRA419**. Waking the same run later is **BRA422**. Workflow and tool authoring are **BRA217** and **BRA214**.
 
 The starter brain ships a worked example in `workflows/bot-mode/` and `tools/execution/bot-mode/`. Copy that shape, then put the real tools on the task.
 
@@ -34,6 +35,12 @@ When the task finishes, the platform posts the outcome back into the conversatio
 Put every tool the work needs on the task. The conversation keeps the tools for a quick lookup: memory, web search, web fetch, the journal, `send_to_user`, and `run_task`. This starter has no application tools, so the task does whatever `request` asks with memory, the web, and the journal. A real bot adds its own tools to `WF-BOT-TASK` and leaves the conversation thin.
 
 Both workflows share `workflows/bot-mode/system-prompt.md` (`WF-BOT-SYSTEM-PROMPT`). It is the sample best practice for this shape: the user never sees assistant text, a status goes out when a person is waiting and the answer is not ready or when long work hits a milestone (a result, a decision, a blocker, or a changed plan), and the answer goes out with `send_to_user`. It is a sample. It does not import product-specific behaviour from any one assistant.
+
+## Waking the same run later
+
+The conversation can ask to be woken on this same run. Put `set_reminder` on the conversation workflow, not on the task. Pass a number of minutes and the reminder text. When that time arrives, the conversation takes another turn with the reminder as a user message. The user does not see that message. If they should hear about it, the conversation sends it with `send_to_user`.
+
+The wait cannot be longer than the conversation workflow's `session-timeout`. One reminder is waiting at a time. Calling the tool again replaces it. A task workflow cannot set the reminder. **BRA422**.
 
 ## What the user sees
 
@@ -85,7 +92,7 @@ Content-Type: application/json
 }
 ```
 
-The `202` body is a new run id. Replace the stored session id with it. The messages already on screen stay; they live in the app. The resume copies the brain's transcript so the bot still remembers. Do not rebuild the thread from assistant rows on the new run.
+The `202` body is a new run id. Replace the stored session id with it. The messages already on screen stay; they live in the app. The resume copies the brain's transcript so the bot still remembers. Do not rebuild the thread from assistant messages on the new run.
 
 Use the same call when the closed run is `Failed`. An open run is not resumed. Keep calling `POST /runs/{id}/messages` while it is `AwaitingInput`.
 
@@ -113,6 +120,7 @@ Use the same call when the closed run is `Failed`. An open run is not resumed. K
 
 - **BRA403** — `POST /workflows/{code}/run/bot`, continuations, timeout, resume
 - **BRA419** — `send_to_user` parameters and the descendant hand-over
+- **BRA422** — `set_reminder`, waking this same bot run after a delay
 - **BRA418** — journals
 - **BRA217** — `session-timeout`, `type: TOOL`, `system-prompt-code`
 - **BRA214** — workflow tool `execution-mode: async` and `{{input.*}}`
