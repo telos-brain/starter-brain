@@ -1,0 +1,27 @@
+# System tool. On a bot run this POSTs to the callbackUrl stored by
+# POST /workflows/{code}/run/bot. On a task under that bot it is handed
+# back to the bot instead of posted. Contract: BRA419.
+name: send_to_user
+version: 1
+description: >-
+  Sends text to the user of this bot conversation without ending the turn.
+  type status is a short progress line the app shows on its own and then
+  replaces. type message is a response the user keeps. The user never sees
+  assistant text, so an answer has to be sent here. Arguments cannot choose
+  a run or a URL.
+system:
+  tool: send_to_user
+parameters:
+  - name: type
+    param: type
+    description: >-
+      status for a short progress update, or message for text the user
+      should keep. Required.
+    type: string
+    required: true
+  - name: text
+    param: text
+    description: >-
+      The text to send. Markdown is allowed. Required, and must not be empty.
+    type: string
+    required: true

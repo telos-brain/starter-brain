@@ -1,0 +1,10 @@
+name: Journals
+description: >-
+  System tools for the append-only journal (BRA418). Reads follow the
+  journal's scope. A write stores the run's own user, entity, and unit of work.
+tools:
+  - list-journals.yml
+  - list-journal-entries.yml
+  - get-journal-entry.yml
+  - search-journal-entries.yml
+  - write-journal-entry.yml

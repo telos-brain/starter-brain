@@ -1,0 +1,6 @@
+name: Bot mode
+description: >-
+  Workflow tool that runs WF-BOT-TASK asynchronously. The request parameter
+  is passed into that workflow as {{input.request}}.
+tools:
+  - run-task.yml

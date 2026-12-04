@@ -1,7 +1,7 @@
 ---
 name: Send to User System Tool
 code: BRA419
-version: 2
+version: 3
 description: The send_to_user system tool — post a status update or a message
   to the user of a bot-mode run without ending the turn. Delivers to the
   callback URL stored by POST /workflows/{code}/run/bot. A descendant of that
@@ -101,6 +101,7 @@ Do **not** use this tool to finish the turn. The turn's assistant reply is separ
 
 ## See also
 
+- **BRA421** — building the bot, the task, the callback UI, and resuming after timeout
 - **BRA403** — `POST /workflows/{code}/run/bot`, continuations, child hand-over, and `manage_tool_call` modes
 - **BRA214** — system tool YAML
 - **BRA213** — `allowed-callback-domains` in `brain-compose.yml`

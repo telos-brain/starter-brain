@@ -1,0 +1,5 @@
+code: bot-log
+name: Bot log
+description: Chronological notes written by the bot and its tasks.
+scope: brain
+prefix: JRN

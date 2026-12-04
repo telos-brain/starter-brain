@@ -1,0 +1,8 @@
+name: list_journals
+version: 1
+description: >-
+  Lists the journals on this brain. Returns prefix, name, and description.
+  Pass journal to the other journal tools only when this list has more than one.
+system:
+  tool: list_journals
+parameters: []

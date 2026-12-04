@@ -157,6 +157,8 @@ Local stack: use `http://127.0.0.1:60061` instead of `https://go.telosbrain.com`
 
 Full Execution API docs: Telos Brain skill book **Run** category — start with **BRA401** (authentication conventions), then **BRA402**–**BRA407**.
 
+**Bot mode example.** `WF-BOT` is a conversation you start with `POST /workflows/WF-BOT/run/bot` and a `callbackUrl`. Longer work goes to `WF-BOT-TASK` through the `run_task` tool. The user only sees `send_to_user` deliveries. How to build the screen, and how to resume after the session times out, is skill **BRA421** (`skills/telos-brain/run/BRA421-using-bot-mode.md`). The workflows are under `workflows/bot-mode/`. The `run_task` tool is under `tools/execution/bot-mode/`.
+
 ## 7. Custom harness or DIY
 
 - **Custom harness:** https://www.telosready.com

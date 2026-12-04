@@ -1,0 +1,32 @@
+name: list_journal_entries
+version: 1
+description: >-
+  Lists journal entries in date order for the current scope. Without details,
+  each row is reference, date, title, and author. Pass include_details yes to
+  get each note as markdown.
+system:
+  tool: list_journal_entries
+parameters:
+  - name: from
+    param: from
+    description: Optional. Lower bound of the date range.
+    type: string
+    required: false
+  - name: to
+    param: to
+    description: Optional. Upper bound of the date range.
+    type: string
+    required: false
+  - name: include_details
+    param: include_details
+    description: >-
+      Optional. Pass yes to return each note as markdown (title, reference,
+      date, author, body).
+    type: string
+    required: false
+  - name: journal
+    param: journal
+    description: >-
+      Optional. Journal code. Omit when list_journals shows only one journal.
+    type: string
+    required: false

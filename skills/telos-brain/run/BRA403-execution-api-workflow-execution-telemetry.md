@@ -1,7 +1,7 @@
 ---
 name: "Execution API: Workflow Execution & Telemetry"
 code: BRA403
-version: 31
+version: 32
 description: How to list a brain's workflows (with pending inbox-task counts),
   run them synchronously (SSE streaming), asynchronously (fire-and-forget
   with callback), or in bot mode (Hangfire turns that stay open on the same
@@ -264,6 +264,8 @@ allowed-callback-domains:
 ---
 
 ## Bot mode
+
+How to shape the conversation, the async task, and the app UI, and how to resume after the session times out, is **BRA421**. This section is the HTTP contract.
 
 ### `POST /workflows/{code}/run/bot`
 

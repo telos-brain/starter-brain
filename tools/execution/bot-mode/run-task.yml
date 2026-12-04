@@ -1,0 +1,17 @@
+name: run_task
+version: 1
+description: >-
+  Runs a piece of work in the background on WF-BOT-TASK and posts the outcome
+  back to this conversation. Use it for anything beyond a quick lookup. Put
+  the whole job in request, including the outcome you need and the facts the
+  task cannot see from this chat. The call returns immediately. Do not poll.
+workflow:
+  code: WF-BOT-TASK
+  execution-mode: async
+parameters:
+  - name: request
+    description: >-
+      The work to do, written so the task can finish it without this
+      conversation. Include the outcome you need and any facts it must have.
+    type: string
+    required: true

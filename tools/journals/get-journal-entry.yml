@@ -1,0 +1,19 @@
+name: get_journal_entry
+version: 1
+description: >-
+  Reads one journal entry by its reference (for example JRN001) and returns
+  markdown. The heading is the title. A reference from another scope is not found.
+system:
+  tool: get_journal_entry
+parameters:
+  - name: reference
+    param: reference
+    description: The entry reference, such as JRN001.
+    type: string
+    required: true
+  - name: journal
+    param: journal
+    description: >-
+      Optional. Journal code. Omit when list_journals shows only one journal.
+    type: string
+    required: false

@@ -1,8 +1,9 @@
 name: Starter Brain
 description: >-
   A clean starter brain schema with the Telos Brain skillbook, execution tools
-  (skills, memory, Q&A, inbox, organisation, unit of work, brain schema) and
-  management tools (schema list/read/edit).
+  (skills, memory, Q&A, inbox, organisation, unit of work, brain schema),
+  management tools (schema list/read/edit), and a bot-mode example
+  (conversation, async task, send_to_user).
 
 # Embedding model for semantic search (find_available_skills, blueprint search).
 # voyage-* uses VOYAGE_API_KEY from this brain's .env. A local runner model
@@ -83,6 +84,9 @@ tools:
   - tools/execution/brain-schema/tools.yml
   - tools/execution/my-app/tools.yml
   - tools/management/schema/tools.yml
+  - tools/system-tools/tools.yml
+  - tools/journals/tools.yml
+  - tools/execution/bot-mode/tools.yml
 
 skills:
   - skills/telos-brain/skillbook.yml
@@ -93,9 +97,17 @@ blueprints:
   - blueprints/company/blueprint.yml
   - blueprints/clients/blueprint.yml
 
+# Journals: code, name, scope, and prefix live in the file (BRA418).
+# bot-log is the chronological log for the bot-mode example (BRA421).
+journals:
+  - journals/bot-log.yml
+
 workflows:
   - workflows/system-prompt.md
   - workflows/chat.md
+  - workflows/bot-mode/system-prompt.md
+  - workflows/bot-mode/bot.md
+  - workflows/bot-mode/task.md
   - workflows/ask-question.md
   - workflows/create-frame-of-reference.md
   - workflows/review-unit-of-work.md

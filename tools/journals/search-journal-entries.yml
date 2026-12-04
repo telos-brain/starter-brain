@@ -1,0 +1,26 @@
+name: search_journal_entries
+version: 1
+description: >-
+  Searches journal titles and bodies for the current scope. Most similar
+  first. An empty result is success. A note stored without an embedding is skipped.
+system:
+  tool: search_journal_entries
+parameters:
+  - name: query
+    param: query
+    description: What to look for in titles and bodies.
+    type: string
+    required: true
+  - name: include_details
+    param: include_details
+    description: >-
+      Optional. Pass yes to return each note as markdown (title, reference,
+      date, author, body).
+    type: string
+    required: false
+  - name: journal
+    param: journal
+    description: >-
+      Optional. Journal code. Omit when list_journals shows only one journal.
+    type: string
+    required: false

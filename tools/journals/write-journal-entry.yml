@@ -1,0 +1,26 @@
+name: write_journal_entry
+version: 1
+description: >-
+  Appends one journal entry and returns its reference (for example JRN001).
+  The platform stamps the time, the author, and the scope. Do not pass a
+  user, entity, or unit of work id. Use this for something that happened,
+  in order. Use a blueprint for a fact that should stay current.
+system:
+  tool: write_journal_entry
+parameters:
+  - name: title
+    param: title
+    description: Short title for the entry.
+    type: string
+    required: true
+  - name: body
+    param: body
+    description: The note. Markdown is allowed.
+    type: string
+    required: true
+  - name: journal
+    param: journal
+    description: >-
+      Optional. Journal code. Omit when list_journals shows only one journal.
+    type: string
+    required: false
