@@ -1,11 +1,12 @@
 ---
 name: Skills File Format
 code: BRA215
-version: 5
+version: 9
 description: How to author skillbook.yml and skill markdown files — categories,
-  skill codes, frontmatter, skill-declared tools, and optional Skill Book sync
-  (sync-mode, api-key-env). Load this when creating or editing a skill file.
-  For category design and ranges see BRA208.
+  skill codes, frontmatter, skill-declared tools, optional success_criteria,
+  snapshot-only usage_30_days and grading_30_days, and optional Skill Book
+  sync (sync-mode, api-key-env). Load this when creating or editing a skill
+  file. For category design and ranges see BRA208.
 ---
 
 # Skills File Format
@@ -84,6 +85,9 @@ tools:
   - update_schema_file
   - create_skill
   - create_schema_file
+
+# Optional: what good looks like when this skill is used (BRA618).
+success_criteria: The migration runs twice without error and can be rolled back.
 ---
 
 # Instructions
@@ -101,6 +105,23 @@ Rules:
 - `tools` is optional. Omit it entirely when the skill does not require tools.
   When present, list tool **names** (not paths). Deploy stores them with the
   skill; extract writes the list back (or omits the key when empty).
+- `success_criteria` is optional free text describing what good looks like
+  when the skill is used. Several lines are fine. Deploy stores it with the
+  skill and extract writes it back (or omits the key when empty). `create_skill`
+  takes the same text as an optional parameter (**BRA203**). The admin skill
+  edit form writes the same field. Clone and update-from-template copy it.
+  An eval reads this field with `get_skill_success_criteria` (**BRA411**) and
+  records a grade with `set_skill_grading` (**BRA406**). Skill Book sync leaves it untouched: an
+  inbound update keeps the value already stored on the brain.
+- `usage_30_days` and `grading_30_days` are **output only**. `brain snapshot`
+  writes them. `get_schema_file` leaves them off. Deploy ignores both keys, so
+  a snapshot can be deployed again without storing the numbers.
+  - `usage_30_days` is how many times the skill was loaded in the last 30 days.
+    Snapshot always writes it, including `0`.
+  - `grading_30_days` is the average grade of those loads, as a whole number.
+    Snapshot omits it when none of them were graded. Ungraded loads stay in
+    the count and stay out of the average.
+  The skill page shows the same usage and grading (**BRA406**).
 
 ## 3. Skill-declared tools and mid-run promotion
 

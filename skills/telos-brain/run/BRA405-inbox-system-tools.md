@@ -1,16 +1,17 @@
 ---
 name: Inbox System Tools
 code: BRA405
-version: 18
+version: 19
 description: The in-brain system tools for operating the learning-signal inbox
   — create_inbox_entry, create_inbox_cluster, list_inbox_entries,
   get_inbox_entry, update_inbox_entry, list_inbox_tasks, add_inbox_task and
   update_inbox_task. All identity is by 8-character reference (never UUID);
   workflows are selected by code. Covers how PENDING tasks auto-run from the
   linked workflow's inbox trigger (see BRA404). For clustering related entries,
-  see BRA413 (create_inbox_cluster). For persisting a run quality score, see
-  BRA406 (set_run_grading). For listing Organisation members and assigning
-  tasks by email, see BRA408 (list_users, assign_task_to_user).
+  see BRA413 (create_inbox_cluster). For persisting a run quality score and a
+  per-skill grade, see BRA406 (set_run_grading, set_skill_grading). For listing
+  Organisation members and assigning tasks by email, see BRA408 (list_users,
+  assign_task_to_user).
 tools:
   - create_inbox_entry
   - create_inbox_cluster
@@ -39,9 +40,11 @@ These are ordinary `system` tools (BRA214). Declarations live under
 frontmatter `tools:` so a workflow that keeps them under `available-tools` can
 promote them via `get_skill` (same pattern as BRA203 / `WF-SKILL-UPDATE`).
 
-**Run grading** (`set_run_grading`) is declared in the same `tools/inbox/` group
-but documented in **BRA406** — eval workflows typically call both
-`create_inbox_entry` and `set_run_grading` (BRA207).
+**Run grading** (`set_run_grading`) and **skill grading** (`set_skill_grading`)
+are declared in the same `tools/inbox/` group but documented in **BRA406**.
+Eval workflows typically call `create_inbox_entry`, `set_run_grading`, and
+`set_skill_grading` once per skill the run loaded (BRA207). Read each skill's
+criteria first with `get_skill_success_criteria` (BRA411).
 
 ---
 
@@ -61,7 +64,8 @@ but documented in **BRA406** — eval workflows typically call both
 Intended flows:
 
 - **Learning evals:** `create_inbox_entry` (once per learning, with source-context
-  metadata when available) then `set_run_grading` (BRA406 / BRA207)
+  metadata when available), then `set_run_grading`, then `set_skill_grading`
+  once per loaded skill (BRA406 / BRA207)
 - **Triage / review:** list entries → get entry → cluster related signals
   (`create_inbox_cluster`, BRA413) or overwrite title/body → list/add/update tasks
 
@@ -299,7 +303,7 @@ parameters:
 - **BRA217** — authoring `trigger: inbox:…` / learning-mode / weight on workflows
 - **BRA207** — learning-eval workflows that call `create_inbox_entry`
 - **BRA413** — `create_inbox_cluster` (consolidate related entries)
-- **BRA406** — `set_run_grading` (persist 0–100 score on a run)
+- **BRA406** — `set_run_grading` and `set_skill_grading` (persist 0–100 scores on a run and on each skill it loaded)
 - **BRA204** — `{{inboxEntry.*}}` / `{{task.*}}` / `{{#inboxTasks}}` template tags
 - **BRA408** — `list_users` / `assign_task_to_user` (Organisation members and
   task assignment)

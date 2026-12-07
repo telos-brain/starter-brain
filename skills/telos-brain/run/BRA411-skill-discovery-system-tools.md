@@ -1,22 +1,27 @@
 ---
 name: Skill Discovery System Tools
 code: BRA411
-version: 3
+version: 7
 description: The in-brain system tools for discovering and loading skills —
-  list_skills, find_available_skills and get_skill. list_skills returns the
-  full SkillBook catalogue as CSV (code, name, description);
-  find_available_skills ranks by semantic relevance; get_skill loads full
-  instructions (and may promote tools).
+  list_skills, find_available_skills, get_skill and
+  get_skill_success_criteria. list_skills returns the full SkillBook catalogue
+  as CSV (code, name, description); find_available_skills ranks by semantic
+  relevance; get_skill loads full instructions (and may promote tools);
+  get_skill_success_criteria returns what good looks like, for eval grading,
+  without loading the skill.
 tools:
   - list_skills
   - find_available_skills
   - get_skill
+  - get_skill_success_criteria
 ---
 
 # Skill Discovery System Tools
 
-Agents discover procedures by loading skills. These three system tools cover
-**catalogue**, **semantic search**, and **detail** without outbound HTTP.
+Agents discover procedures by loading skills. These system tools cover
+**catalogue**, **semantic search**, **detail**, and **success criteria**
+without outbound HTTP. Success criteria are for eval grading (BRA406). A
+workflow that is doing the work loads the instructions with `get_skill`.
 
 These are ordinary `system` tools (BRA214). Declarations live under
 `tools/system-tools/` in the brain schema. This skill lists them in frontmatter
@@ -28,13 +33,14 @@ brain id.
 
 ---
 
-## The three tools
+## The tools
 
 | Tool | Purpose | Key parameters | Returns |
 |---|---|---|---|
 | **`list_skills`** | Full SkillBook catalogue | `skillbook_code` | CSV `code,name,description` |
 | **`find_available_skills`** | Semantic top matches | `query`; optional `skillbooks` | Markdown in `<available_skills>` |
 | **`get_skill`** | Full skill body (+ tool promotion) | `code` | Markdown skill content |
+| **`get_skill_success_criteria`** | What good looks like, for eval grading | `code` | JSON `code`, `name`, `description`, `success_criteria` |
 
 Intended flow:
 
@@ -118,6 +124,37 @@ those tools are in the workflow's `available-tools` pool (BRA215).
 
 ---
 
+## `get_skill_success_criteria`
+
+| | |
+| --- | --- |
+| **Purpose** | Return what good looks like for one skill, so an eval can grade how it was used |
+| **Parameters** | `code` (required) — a code the graded run loaded, e.g. `EP101` |
+| **YAML** | `tools/system-tools/get-skill-success-criteria.yml` |
+
+### Returns
+
+One JSON object:
+
+```json
+{"code":"EP101","name":"Database Migrations","description":"How to author safe, reversible database migrations.","success_criteria":"The migration runs twice without error and can be rolled back."}
+```
+
+`description` and `success_criteria` are empty strings when the skill has none.
+The field is free text from the skill file (**BRA215**).
+
+### Behaviour
+
+- It returns the criteria only. It does not load the skill, so it does not count as a use and does not promote tools. An eval uses this tool rather than `get_skill`.
+- An unknown or deleted code is an error. Copy codes from the subject run's `get_skill` calls.
+- Brain scoping is automatic; never pass a brain id.
+
+After this call, grade the skill with `set_skill_grading` (BRA406). When
+`success_criteria` is empty, the eval starts from `description`. The canonical
+rubric is `WF-EVAL-RUN`.
+
+---
+
 ## Wiring them into a workflow
 
 1. Include the `tools/system-tools/` group in `brain-compose.yml`.
@@ -138,7 +175,9 @@ those tools are in the workflow's `available-tools` pool (BRA215).
 ## See also
 
 - **BRA214** — system tools
-- **BRA215** — skill file format
-- **BRA203** — `create_skill` and schema system tools
+- **BRA215** — skill file format, including `success_criteria`
+- **BRA203** — `create_skill` (optional `success_criteria`) and schema system tools
+- **BRA406** — `set_skill_grading`, which consumes this tool's result
+- **BRA207** — learning-eval workflows that grade each loaded skill
 - **BRA208** — designing skill books and category ranges
 - **BRA103** — what is a skill book

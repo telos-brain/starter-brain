@@ -4,7 +4,7 @@ code: WF-BRAIN-SYSTEM
 description: >-
   Maintenance system prompt — how the brain, skillbooks, skills, workflows,
   tools and management tools work. Used only by brain-maintenance workflows.
-version: 5
+version: 6
 
 # Never executed directly — referenced via system-prompt-code.
 type: SYSTEM
@@ -101,11 +101,17 @@ update. Do this before `create_skill`, `create_schema_file`, or
 | Tool YAML | BRA203, BRA201 (§5), BRA204 when using response/error templates |
 | Structural / subagent work | BRA101 plus the workflow and tool rows above |
 
-**Update:** `get_schema_file` first, then surgical `str_replace_old` /
-`str_replace_new` (exact one match).
+**Update:** `get_schema_file` first — that is the full file, including a
+skill's `success_criteria` — then surgical `str_replace_old` /
+`str_replace_new` (exact one match). `get_skill` returns the instruction
+body only. When a skill's body changes what good looks like, revise
+`success_criteria` in the same pass. Do not write `usage_30_days` or
+`grading_30_days`.
 
 **Create skills:** `create_skill` with `skillbook_code`, `category_title`,
-`title`, `description`, and markdown `content` (no frontmatter).
+`title`, `description`, markdown `content` (no frontmatter), and
+`success_criteria` when the source supports a standard for how the skill
+is used.
 
 **Create workflows/tools:** `create_schema_file` with full file content. Place
 new tools under an **existing** tool group. If the group `tools.yml` lists

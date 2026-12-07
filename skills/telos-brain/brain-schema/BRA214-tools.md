@@ -1,7 +1,7 @@
 ---
 name: Brain Schema Tools
 code: BRA214
-version: 25
+version: 26
 description: How to author tool groups and tool YAML — caller-facing
   descriptions, api, mcp, system, workflow, and native tools, optional
   execution-mode (sync or async) on a workflow tool, manage_tool_call
@@ -180,8 +180,10 @@ system:
 The schema system tools — which let a running brain inspect and edit its own
 configuration-as-code files — are documented in BRA203. The inbox system tools —
 list / get / update entries and tasks by **reference** (never UUID) — are
-documented in BRA405. Run grading (`set_run_grading`) is documented in BRA406;
-learning-eval authoring that uses it is in BRA207. Image URL transcription
+documented in BRA405. Run grading (`set_run_grading`) and skill grading
+(`set_skill_grading`) are documented in BRA406; learning-eval authoring that
+uses them is in BRA207. Skill success criteria (`get_skill_success_criteria`)
+are documented in BRA411, and the skill file field is in BRA215. Image URL transcription
 (`transcribe_image`) is documented in BRA412. Product feedback
 (`send_feedback`) is documented in BRA420. The current local date and time
 (`get_current_date_and_time`) is documented in BRA423.

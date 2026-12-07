@@ -1,10 +1,11 @@
 name: Skills
 description: >-
-  Execution tools for discovering and loading skills, compacting context, and
-  transcribing images.
+  Execution tools for discovering and loading skills, reading skill success
+  criteria, compacting context, and transcribing images.
 tools:
   - find-available-skills.yml
   - get-skill.yml
+  - get-skill-success-criteria.yml
   - list-skills.yml
   - find-available-tools.yml
   - activate-tools.yml

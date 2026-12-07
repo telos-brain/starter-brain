@@ -1,13 +1,15 @@
 # Example / declared definition for the create_skill system tool (BRA142 / BRA144).
 # BrainId is harness-injected and must never appear as a parameter.
 name: create_skill
-version: 1
+version: 2
 description: >-
   Creates a new skill in an existing SkillBook category and returns the
   auto-assigned skill code (e.g. TS404). Prefer this over create_schema_file when
   you only need a new skill — it resolves the category by title and assigns the
-  next code. On failure, load BRA203 (schema tools) and BRA208 (skill-book design)
-  / BRA215 (skill file format) before retrying.
+  next code. Optional success_criteria is what good looks like when the skill
+  is used; evals read it with get_skill_success_criteria. On failure, load
+  BRA203 (schema tools) and BRA208 (skill-book design) / BRA215 (skill file
+  format) before retrying.
 system:
   tool: create_skill
 parameters:
@@ -42,6 +44,12 @@ parameters:
       required — the tool stores title/description/content as fields).
     type: string
     required: true
+  - name: success_criteria
+    param: success_criteria
+    description: >-
+      Optional. What good looks like when this skill is used, so the eval
+      workflow can grade whether the skill did its job. Omit to leave it empty.
+    type: string
 
 # Success returns the new skill code as plain text (e.g. BRA209).
 response-markdown: |

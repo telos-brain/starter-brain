@@ -1,19 +1,22 @@
 ---
 name: Improving a Brain from a Learning
 code: BRA222
-version: 2
+version: 3
 description: How to turn an eval learning into the right change. A learning
   entry is one data point, not a fix. Triage raises weight; a task is created
-  only when the problem is trusted. Choose the workflow, the tool definition,
-  the data the tool returns, or a task for a person. Load when triaging a
-  learning or deciding what to change after a bad run.
+  only when the problem is trusted. The eval also records a run grade and a
+  grade for each skill the run loaded. Choose the workflow, the skill, the
+  tool definition, the data the tool returns, or a task for a person. Load
+  when triaging a learning or deciding what to change after a bad run.
 ---
 
 # Improving a Brain from a Learning
 
-An eval does two jobs. It records a grade, so performance can be tracked over
-time, and it raises a learning entry. The grade is the score. The entry is
-the data point. Authoring the eval is **BRA207**. Weight, clustering, and
+An eval does two jobs. It records a grade on the run and a grade on each skill
+that run loaded (`set_run_grading` and `set_skill_grading`, **BRA406**), so
+performance can be tracked over time, and it raises a learning entry. The
+grades are the scores. The entry is the data point. Authoring the eval is
+**BRA207**. Weight, clustering, and
 when a task may be created are **BRA414**.
 
 ## A learning is not a conclusion
@@ -74,7 +77,9 @@ which is a mini-skill for the model (**BRA105**, **BRA214**).
 ## See also
 
 - **BRA105** — tools are mini-skills; do not overfit one run
-- **BRA207** — authoring the eval that grades and raises the entry
+- **BRA207** — authoring the eval that grades the run, grades each loaded skill, and raises the entry
+- **BRA215** — skill `success_criteria`, the standard those skill grades use
+- **BRA406** — where the run grade and the skill grades are stored
 - **BRA223** — tool result, tool definition, or a task for a person
 - **BRA224** — impossible jobs, system prompts, missing tools, guardrails
 - **BRA225** — output budgets, visible thinking, sub-workflows

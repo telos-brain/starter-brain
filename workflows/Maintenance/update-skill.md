@@ -3,9 +3,12 @@ name: Update Skill
 code: WF-UPDATE-SKILL
 description: >-
   Autonomously extracts transferable skill knowledge from an inbox entry and
-  creates or updates skills (and rarely categories) via schema tools. Source
-  material comes from {{inboxEntry.body}}; skill book structure is injected.
-version: 13
+  creates or updates skills (and rarely categories) via schema tools. An
+  update loads the full skill file, including success_criteria, and revises
+  that criteria when the standard changes. A new skill sets success_criteria
+  on create_skill. Source material comes from {{inboxEntry.body}}; skill book
+  structure is injected.
+version: 14
 
 # Tasks are usually created by WF-TRIAGE (add_inbox_task). :high:5 gates
 # both stages (BRA404): Stage 1 creates a task only when learning-mode >=
@@ -44,6 +47,7 @@ available-skills:
   - BRA201
   - BRA203
   - BRA208
+  - BRA215
 ---
 
 # Instructions
@@ -171,8 +175,16 @@ Phase 4 prerequisite). Follow BRA208 for description quality and range choice.
 For each piece of extracted knowledge:
 
 1. Search with `find_available_skills` using several phrasings and synonyms.
-2. Load candidates with `get_skill`.
-3. Decide:
+2. Load a candidate's instruction body with `get_skill`. That result is the
+   body only. It does not include `description`, `tools`, or
+   `success_criteria`.
+3. When a candidate might be updated, load its **full skill schema** before
+   you decide. `search_schema_files` or `list_schema_files` for the path,
+   then `get_schema_file`. That file is the schema: frontmatter (`name`,
+   `code`, `description`, `tools`, `success_criteria`) and the markdown body.
+   Do not update from the `get_skill` body alone. `get_schema_file` omits
+   `usage_30_days` and `grading_30_days`. Do not add those keys.
+4. Decide:
    - **Match + new material:** merge if it still fits one purpose; otherwise
      create a separate skill.
    - **Match + nothing new:** skip (unless there is a refinement, edge case or
@@ -181,7 +193,8 @@ For each piece of extracted knowledge:
      distinct task.
    - **No match:** create a new skill.
 
-Do not create duplicates.
+A missing or outdated `success_criteria` counts as new material when the
+source states what good looks like. Do not create duplicates.
 
 ### Phase 4: Execute skill changes
 
@@ -193,20 +206,35 @@ earlier in this run):
 
 | Before you… | Load first |
 |---|---|
-| Create or update a skill | **BRA203**, **BRA201** (§6), **BRA103** |
+| Create or update a skill | **BRA203**, **BRA215**, **BRA201** (§6), **BRA103** |
 | Create or change a category / edit `skillbook.yml` | **BRA208**, **BRA201** (§6), **BRA203** |
 
 Do not call schema mutation tools until these have been loaded.
 
 **Update an existing skill**
 
-1. Ensure prerequisite skills are loaded.
-2. `search_schema_files` or `list_schema_files` to find the path.
-3. `get_schema_file` to read current content.
-4. `update_schema_file` with surgical `str_replace_old` / `str_replace_new`
-   edits. Weave new material into a coherent whole — never append a changelog
-   block. If the resource corrects the skill, replace the outdated guidance;
-   never leave two conflicting statements.
+1. Ensure prerequisite skills are loaded, including **BRA215** (skill file
+   format, including `success_criteria`).
+2. Load the full skill schema if this run has not already: find the path,
+   then `get_schema_file`. Edit from that file, not from the `get_skill` body.
+3. `update_schema_file` with surgical `str_replace_old` / `str_replace_new`
+   edits. Copy `str_replace_old` verbatim from `get_schema_file`. Weave new
+   material into a coherent whole — never append a changelog block. If the
+   resource corrects the skill, replace the outdated guidance; never leave
+   two conflicting statements.
+4. Take `success_criteria` into account on every update:
+   - Read the current criteria before you change the body.
+   - When the new material changes what good looks like, edit
+     `success_criteria` in the frontmatter in the same pass. Criteria are
+     what an eval grades with `get_skill_success_criteria`: observable,
+     specific, and true of the body after the edit.
+   - When the body changes and the criteria would then contradict it, or
+     describe a standard the body no longer teaches, revise the criteria.
+   - When the body changes and the criteria still hold, leave them.
+   - When the skill has no `success_criteria` and the source states a clear
+     standard, add the key. Do not invent a standard the source does not
+     support.
+   - Do not write `usage_30_days` or `grading_30_days`.
 5. Never replace an entire large file in one call — make multiple targeted edits.
 
 **Create a new skill**
@@ -225,6 +253,10 @@ and registers the skill in the book.
    - `description` — one sentence, when to use the skill (search-optimised)
    - `content` — markdown body only (no YAML frontmatter; the tool supplies
      metadata). Lead with the outcome, then steps or principles.
+   - `success_criteria` — what good looks like when the skill is used, so an
+     eval can grade it. One or a few sentences, observable from a run that
+     followed the body. Omit only when the source does not support a
+     standard. Do not restate the title.
 4. On failure, re-read the loaded skills (and reload if needed), fix the inputs,
    and retry.
 
@@ -234,6 +266,9 @@ and registers the skill in the book.
 - **Description:** One sentence — when to use the skill (search-optimised)
 - **Content:** Concise, actionable markdown. Lead with the outcome, then steps
   or principles.
+- **Success criteria:** What good looks like after the skill is followed.
+  Specific enough that `get_skill_success_criteria` gives an eval something
+  to grade. Aligned with the body. Not a second copy of the description.
 - **Scope:** One repeatable task or decision pattern. Split if broader.
 - **Length:** If unwieldy (~30+ steps), split into focused sub-skills that
   reference each other by code.
@@ -244,15 +279,19 @@ and registers the skill in the book.
 2. Compare against changes made.
 3. **Recall check:** Was any significant transferable topic missed? Handle it.
 4. **Precision check:** Remove or merge anything trivial, generic, redundant or
-   derived from noise.
+   derived from noise. `success_criteria` on every skill you touched still
+   matches the body. A new skill has criteria when the source supported a
+   standard.
 
 ### Phase 6: Summarise
 
 Return a concise summary:
 
 - Category changes (if any): what and why
-- Skills updated: code, name, what was added
-- Skills created: code, name, category, one-line description
+- Skills updated: code, name, what was added, and whether `success_criteria`
+  changed
+- Skills created: code, name, category, one-line description, and the
+  `success_criteria` you set (or why you omitted it)
 - Anything intentionally skipped and why
 
 If nothing cleared the quality bar, say so and make no schema changes.
@@ -273,6 +312,10 @@ If nothing cleared the quality bar, say so and make no schema changes.
 - Never ask questions, present plans, or wait for user input
 - Always load the required Telos Brain skills via `get_skill` before schema
   create/update
+- Always load the full skill file with `get_schema_file` before updating a
+  skill, and revise `success_criteria` when the standard changes
+- Always pass `success_criteria` on `create_skill` when the source supports
+  a standard
 - Always search before creating
 - Prefer fewer, higher-signal skills — but split genuinely distinct topics
 - Filter noise, truisms and ephemeral details before extracting

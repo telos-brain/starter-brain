@@ -1,7 +1,7 @@
 name: Telos Brain
 code: BRA
 prefix: BRA
-version: 74
+version: 75
 categories:
   - name: Concepts
     description: "The foundational theory of Telos Brain: what it is, how it works,
@@ -37,7 +37,9 @@ categories:
       (caching, compaction, cheaper models, progressive disclosure, token
       budgets and spend limits), connectors to external services, cloning
       brain instances, updating a brain from a template, learning-eval
-      workflows, skillbook category design and skill ranges, auto-building a
+      workflows (a run grade and a grade for each skill the run loaded, from
+      the skill's success_criteria), skillbook category design and skill
+      ranges, auto-building a
       schema from an existing application, schema design best practices, and
       deciding what to change after a bad run (the learning is a data point;
       fix the tool result, the tool definition, the prompt, the budget, or
@@ -95,6 +97,8 @@ categories:
       resuming after timeout is BRA421),
       product feedback to Telos (send_feedback),
       the current local date and time (get_current_date_and_time),
+      skill success criteria (get_skill_success_criteria) and grading how a
+      skill was used (set_skill_grading),
       file and image-URL transcription, brain users and their encrypted
       variables, running an OpenID Connect provider that Telos Brain calls as
       a confidential client for a brain's MCP sign-in, how the

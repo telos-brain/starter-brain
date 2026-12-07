@@ -1,20 +1,22 @@
 ---
 name: Learning Eval Workflows
 code: BRA207
-version: 17
+version: 19
 description: How to author type EVAL (workflow-run) and TRIGGERED
   (unit-of-work) learning-eval workflows that grade a completed unit of work
   or workflow run, inject telemetry via template tags, persist a 0–100 score
-  with set_run_grading, and create inbox learnings with create_inbox_entry —
-  including the Run eval button (type) and automatic runs (trigger).
+  with set_run_grading, grade each skill the run loaded with
+  get_skill_success_criteria and set_skill_grading, and create inbox
+  learnings with create_inbox_entry — including the Run eval button (type)
+  and automatic runs (trigger).
 ---
 
 # Learning Eval Workflows
 
 Learning evals sit in the middle learning loop: after work finishes, an eval
 workflow grades the session, records a **0–100 quality score** on the subject
-run, extracts actionable learnings, and posts each one to the **inbox**. Nothing
-is applied automatically.
+run, grades each skill that run loaded, extracts actionable learnings, and
+posts each one to the **inbox**. Nothing is applied automatically.
 
 There are two eval surfaces:
 
@@ -24,9 +26,10 @@ There are two eval surfaces:
 | Workflow run | `type: EVAL` | `workflowrun:complete[:<code>][:<mode>]` (optional) | `{{run.telemetry}}` + `{{run.reference}}` / `{{run.workflowName}}` / `{{run.entityName}}` / `{{run.unitOfWorkName}}` (BRA204) | `WF-EVAL-RUN` |
 
 This skill focuses on **authoring** those workflows in the brain schema. For the
-`set_run_grading` tool contract, see **BRA406**. For the inbox lifecycle after
+`set_run_grading` and `set_skill_grading` contracts, see **BRA406**. For reading
+a skill's `success_criteria`, see **BRA411**. For the inbox lifecycle after
 learnings land, see **BRA404** / **BRA405**. For run OTEL shape, see **BRA403**.
-For all template tags, see **BRA204**.
+For all template tags, see **BRA204**. Skill file fields: **BRA215**.
 
 ---
 
@@ -45,7 +48,7 @@ name: Learning Eval (Run)
 code: WF-EVAL-RUN
 type: EVAL
 version: 1
-description: Grades a completed workflow run, records the score, and creates inbox learnings.
+description: Grades a completed workflow run and each skill it loaded, records the scores, and creates inbox learnings.
 model: anthropic/claude-sonnet-5-5
 system-prompt-code: <your-system-prompt-workflow-code>
 
@@ -61,6 +64,8 @@ max-runs-per-hour: 500
 tools:
   - create_inbox_entry
   - set_run_grading
+  - get_skill_success_criteria
+  - set_skill_grading
 ---
 ```
 
@@ -69,13 +74,13 @@ tools:
 | `type` | `EVAL` | Identity — shows **Run eval** and is the workflow that button starts. Do not use `TRIGGERED` for run evals. |
 | `trigger` | omit, or `workflowrun:complete[:<workflow-code>][:<learning-mode>]` | Automatic only. A `low\|medium\|high` qualifier is what enables automatic runs. See §2.1. |
 | `trigger-mode` | omit for eval | Inbox-only field; ignored for eval |
-| `tools` | must include `create_inbox_entry` and `set_run_grading` | System tools (BRA405 / BRA406) |
+| `tools` | must include `create_inbox_entry`, `set_run_grading`, `get_skill_success_criteria`, and `set_skill_grading` | System tools (BRA405 / BRA406 / BRA411) |
 | `max-runs-per-hour` | elevated (e.g. `500`) | Avoids throttling under batch review |
 
 ### 1.2 Instructions body
 
 Inject the subject run's reference and full telemetry, then instruct the model
-to grade, create learnings, and **persist the score**:
+to grade, create learnings, and **persist the scores**:
 
 ```markdown
 # Instructions
@@ -85,7 +90,7 @@ telemetry below. The input message is only a short trigger.
 
 ## Subject run
 
-Reference (use this exact value for set_run_grading): {{run.reference}}
+Reference (use this exact value for set_run_grading and set_skill_grading): {{run.reference}}
 
 ## Run telemetry
 
@@ -107,7 +112,15 @@ Reference (use this exact value for set_run_grading): {{run.reference}}
    - `run_reference` — the subject reference shown above ({{run.reference}})
    - `grading` — the integer 0–100
    - `inbox_entry_reference` — optional; the primary learning's reference
-6. Reply with a one- or two-line grade summary and how many learnings you recorded.
+6. Grade every distinct skill the telemetry shows as a `get_skill` call.
+   For each code, call `get_skill_success_criteria`, then `set_skill_grading`
+   once with `run_reference` ({{run.reference}}), `skill_code`, and `grading`
+   (0–100). Start from `success_criteria`; when that is empty, start from
+   `description`. Judge helpfulness, gaps, and quality and length. One grade
+   covers every load of that skill in the run. Skip this step when the run
+   loaded no skills. Skill grades sit beside the run grade and do not change it.
+7. Reply with a one- or two-line summary of the run grade, the skills you
+   graded, and how many learnings you recorded.
 ```
 
 Canonical reference workflow: **`WF-EVAL-RUN`** in `workflows/WF-EVAL-RUN.md`.
@@ -170,6 +183,28 @@ Persists the quality score on the **subject** run. Declare under
 | `grading` | Required — integer 0–100 |
 | `inbox_entry_reference` | Optional — links the grade tag to an inbox entry |
 
+#### `get_skill_success_criteria` (BRA411)
+
+Reads one skill's code, name, description, and `success_criteria`. Declare
+under `tools/system-tools/get-skill-success-criteria.yml`. Pass `code` from a
+`get_skill` call in the subject telemetry. It does not load the skill, so it
+does not count as a use.
+
+#### `set_skill_grading` (BRA406)
+
+Persists a 0–100 grade for one skill on the **subject** run. Declare under
+`tools/inbox/set-skill-grading.yml`. Call it once per distinct loaded skill.
+
+| Parameter | Notes |
+| --- | --- |
+| `run_reference` | Required — the same `{{run.reference}}` as `set_run_grading` |
+| `skill_code` | Required — a code that run loaded with `get_skill` |
+| `grading` | Required — integer 0–100 |
+
+A skill loaded more than once gets that one grade on every load. The run grade
+is unchanged. Snapshot writes `usage_30_days` and `grading_30_days` from these
+grades (BRA215). The skill page shows them.
+
 ### 1.5 Deploy and run
 
 1. Deploy the brain schema (CLI or Management API) so the workflow and tools are
@@ -179,7 +214,8 @@ Persists the quality score on the **subject** run. Declare under
 3. Click **Run eval** (visible on any evaluable run when the brain has an
    `EVAL` workflow; hidden on eval runs themselves).
 4. When the eval finishes: learnings appear in the inbox; the run shows a
-   traffic-light grade when `set_run_grading` succeeded.
+   traffic-light grade when `set_run_grading` succeeded; each graded skill
+   shows on that skill's usage chart.
 
 Re-evaluation is allowed — the button can be used again on the same run
 (overwrites the previous grade).
@@ -264,9 +300,10 @@ trigger: unitofwork:complete
 ---
 ```
 
-Instructions use unit-of-work logs, not run telemetry. `set_run_grading` applies to
-**workflow runs** — use it on the run-eval path (`WF-EVAL-RUN`), not the UoW
-convention path, unless you also have a subject run reference.
+Instructions use unit-of-work logs, not run telemetry. `set_run_grading` and
+`set_skill_grading` apply to **workflow runs** — use them on the run-eval path
+(`WF-EVAL-RUN`), not the UoW convention path, unless you also have a subject
+run reference and that run's loaded skills.
 
 Starts when `POST /units-of-work/{id}/complete` succeeds. The brain runs the workflow
 with code **`WF-EVAL`** by convention. Prefer a separate code
@@ -278,7 +315,7 @@ with code **`WF-EVAL`** by convention. Prefer a separate code
 
 | Tag | Scope | When it resolves |
 | --- | --- | --- |
-| `{{run.reference}}` | `run` | Subject run's 8-character AI-facing reference (for `set_run_grading`) |
+| `{{run.reference}}` | `run` | Subject run's 8-character AI-facing reference (for `set_run_grading` and `set_skill_grading`) |
 | `{{run.telemetry}}` | `run` | The subject run, same `run` object as Export telemetry. Full messages and thinking |
 | `{{#unitOfWork.context}}` / `{{#unitOfWork.data}}` | `unitOfWork` | The eval run has a unit of work |
 
@@ -286,7 +323,8 @@ Unresolvable tags render blank (BRA204 silent-blank contract). Always put the
 telemetry blocks in the Instructions, not only in the short trigger message.
 
 **Important:** `id` inside `{{run.telemetry}}` is the run's UUID, not the
-8-character run reference. Always use `{{run.reference}}` for `set_run_grading`.
+8-character run reference. Always use `{{run.reference}}` for `set_run_grading`
+and `set_skill_grading`.
 
 ---
 
@@ -296,9 +334,13 @@ Good eval instructions:
 
 - Require evidence from the injected telemetry / logs
 - Ask for an explicit **integer 0–100** and call `set_run_grading` once
+- Ask for a separate **integer 0–100** per loaded skill: read
+  `get_skill_success_criteria`, then call `set_skill_grading` once per code.
+  Judge helpfulness, gaps, and quality and length. A clear skill problem can
+  also be a `SKILL_UPDATE` learning
 - Ask for **discrete** learnings (one inbox entry each)
 - Allow "nothing to improve" with zero `create_inbox_entry` calls — still call
-  `set_run_grading` when you have a score
+  `set_run_grading` when you have a score, and still grade every loaded skill
 - Map each learning to a single `routing_type`
 - Use a capable model and enough `output-tokens` / `thinking` for reflection
 
@@ -329,7 +371,9 @@ Avoid:
 | **BRA403** | OTEL run telemetry shape; session close → eligible for eval |
 | **BRA404** | Inbox HTTP surface; inbox trigger stages (entry create vs task auto-run) |
 | **BRA405** | Inbox system tools (`create_inbox_entry`, `create_inbox_cluster`, …) |
-| **BRA406** | `set_run_grading` contract and operator surfaces |
+| **BRA406** | `set_run_grading` and `set_skill_grading` contracts and operator surfaces |
+| **BRA411** | `get_skill_success_criteria` |
+| **BRA215** | Skill `success_criteria`; snapshot `usage_30_days` / `grading_30_days` |
 | **BRA413** | `create_inbox_cluster` — consolidate related inbox entries |
 | `workflows/WF-EVAL-RUN.md` | Canonical `type: EVAL` run-eval workflow |
 | Salesmate `wf-eval.md` / `wf-eval-run.md` | Sample brain copies |

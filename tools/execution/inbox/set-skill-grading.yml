@@ -1,0 +1,30 @@
+name: set_skill_grading
+version: 1
+description: >-
+  Records a quality grade (0–100) for how well one skill was used in a
+  completed workflow run (BRA406). The grade applies to every use of that
+  skill in the run. Used by eval workflows alongside set_run_grading; it does
+  not change the run's own grade.
+system:
+  tool: set_skill_grading
+parameters:
+  - name: run_reference
+    param: run_reference
+    description: >-
+      Required. The 8-character lowercase alphanumeric reference of the
+      WorkflowRun (from {{run.reference}} in a run-eval workflow — the same
+      value passed to set_run_grading).
+    type: string
+    required: true
+  - name: skill_code
+    param: skill_code
+    description: >-
+      Required. The code of a skill the run loaded with get_skill.
+    type: string
+    required: true
+  - name: grading
+    param: grading
+    description: >-
+      Required. Quality score for that skill's use, integer 0–100 inclusive.
+    type: string
+    required: true

@@ -2,7 +2,7 @@
 name: Template Tag Taxonomy
 code: BRA204
 description: Canonical reference for double-curly-bracket template tags used in workflow Instructions, tool response-markdown / error-markdown, and tool audit title / body. Covers the input scope from Execution API variables, workflow-tool / run_workflow parameters, and input-tools mappings, and the arguments scope for the call being audited.
-version: 28
+version: 29
 ---
 
 # Template Tag Taxonomy
@@ -195,7 +195,7 @@ Notes:
 
 | Field | Description |
 | --- | --- |
-| `run.reference` | Subject run's 8-character AI-facing reference for `set_run_grading` (BRA406) |
+| `run.reference` | Subject run's 8-character AI-facing reference for `set_run_grading` and `set_skill_grading` (BRA406) |
 | `run.workflowName` | Subject workflow **title** (falls back to code; not the eval workflow) |
 | `run.entityName` | Entity name the subject run executed against (nullable) |
 | `run.unitOfWorkName` | Unit-of-work **title** the subject run executed against (nullable) |
@@ -207,7 +207,7 @@ Notes:
   subject run. It is **not** the eval run.
 - When the subject run is missing, the `run` scope is empty (both tags blank).
 - **`run.reference` is not the run id.** `id` inside `{{run.telemetry}}` is the
-  run's UUID. Pass `{{run.reference}}` to `set_run_grading`.
+  run's UUID. Pass `{{run.reference}}` to `set_run_grading` and `set_skill_grading`.
 - The export file also carries `exportedAt` and `brainInstance` around that
   `run` object. The eval receives the `run` object itself, with the same
   fields the file's `run` has, including each message's `content` and
@@ -742,7 +742,7 @@ Notes:
 | --- | --- | --- |
 | `entity` | — | `name`, `{variableKey}` |
 | `unitOfWork` | `.context`, `.data` | `date`, `time`, `title`, `source`, `body` |
-| `run` | — | `reference` (AI-facing run code for `set_run_grading`), `telemetry` (full subject run as JSON, same as Export telemetry) |
+| `run` | — | `reference` (AI-facing run code for `set_run_grading` and `set_skill_grading`), `telemetry` (full subject run as JSON, same as Export telemetry) |
 | `skillBooks` | root → `.categories` → `.skills` | `skillBook.*`, `category.*`, `skill.*` |
 | `now` | — | `utcDate`, `utcTime`, `utcDayOfWeek`, `localDate`, `localTime`, `localDayOfWeek` |
 | `result` | `.items`, and any array field | `{field}` (dots walk objects); `items`/`count` for a baked-query array; `value` for a baked-query scalar |
@@ -769,7 +769,7 @@ Reference workflows in `workflows/`:
 | --- | --- | --- |
 | Skill Update | `WF-SKILL-UPDATE` | Nested `{{#skillBooks}}` → `{{#skillBook.categories}}` → `{{#category.skills}}`, plus find / load / create / update via schema tools |
 | Unit of Work Context | `WF-UNIT-OF-WORK-CONTEXT` | Dual-block `{{#unitOfWork.context}}` and `{{#unitOfWork.data}}` with short-form fields; optional `{{entity.name}}` |
-| Learning Eval (Run) | `WF-EVAL-RUN` | `{{run.reference}}` + `{{run.telemetry}}`; `set_run_grading` + `create_inbox_entry` (BRA207 / BRA406) |
+| Learning Eval (Run) | `WF-EVAL-RUN` | `{{run.reference}}` + `{{run.telemetry}}`; `set_run_grading`, `get_skill_success_criteria`, `set_skill_grading`, and `create_inbox_entry` (BRA207 / BRA406 / BRA411) |
 | Inbox Entry Context | `WF-INBOX-ENTRY-CONTEXT` | `{{inboxEntry.*}}` / `{{task.*}}` scalars and `{{#inboxTasks}}` iteration for TRIGGERED inbox workflows; instructions-only input |
 | Ask Question | `WF-ASK-QUESTION` | `{{input.question}}` from the `ask_question` workflow-tool parameters |
 | Input Variables Demo | `WF-INPUT-VARIABLES` | Execution API `variables` → `{{input.*}}` plus `input-tools` pre-calling `ask_question` (BRA409) |

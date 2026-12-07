@@ -1,15 +1,18 @@
 ---
 name: Learning Eval (Run)
 code: WF-EVAL-RUN
-version: 11
+version: 12
 type: EVAL
 description: >-
-  Manual workflow-run learning eval (BRA207 / BRA222 / BRA406). Reads the
-  subject run, including each message's thinking, and the schema the run
-  depended on. Scores a Completed or Failed run from {{run.telemetry}} on a
-  0–100 rubric (job done efficiently 40 / tool use 35 / skill use 25). Names
-  the layer that owns a problem — the job, the tool, or the size of the work
-  — and files that as a PENDING inbox entry (routing_type EVAL). One run is
+  Manual workflow-run learning eval (BRA207 / BRA222 / BRA406 / BRA411).
+  Reads the subject run, including each message's thinking, and the schema
+  the run depended on. Scores a Completed or Failed run from
+  {{run.telemetry}} on a 0–100 rubric (job done efficiently 40 / tool use 35
+  / skill use 25), then grades each skill that run loaded: read
+  get_skill_success_criteria and persist one score with set_skill_grading.
+  Skill grades sit beside the run grade and do not change it. Names the
+  layer that owns a problem — the job, the tool, or the size of the work —
+  and files that as a PENDING inbox entry (routing_type EVAL). One run is
   one data point, not a workflow rewrite.
 system-prompt-code: WF-SYSTEM-PROMPT
 trigger: workflowrun:complete
@@ -18,11 +21,13 @@ output-tokens: 5000, 10000, 20000
 thinking: adaptive
 thinking-effort: high
 caching: automatic
-max-turns: 25
+max-turns: 40
 max-runs-per-hour: 500
 tools:
   - create_inbox_entry
   - set_run_grading
+  - get_skill_success_criteria
+  - set_skill_grading
   - list_schema_files
   - search_schema_files
   - get_schema_file
@@ -55,7 +60,7 @@ too big for one turn.
 
 ## Subject run
 
-Reference (use this exact value for `set_run_grading`): {{run.reference}}
+Reference (use this exact value for `set_run_grading` and `set_skill_grading`): {{run.reference}}
 
 {{#if entity.name}}
 Subject entity: **{{entity.name}}**
@@ -69,7 +74,7 @@ The telemetry is the subject run being graded. When you create inbox entries,
 take `workflow_name` and `unit_of_work_name` from it. `telos.workflow.path` and
 `telos.workflow.code` name the workflow file when a question needs its
 frontmatter. `runId` inside the telemetry is a shortened Guid — do not pass it
-to `set_run_grading`.
+to `set_run_grading` or `set_skill_grading`.
 
 `resource.gen_ai.system_instructions` is the system prompt this run used: a
 list of `{ "type": "text", "content": "..." }` parts, already rendered. It is
@@ -338,13 +343,16 @@ Write a one-line rationale for the integer you chose (optionally note A/B/C
 sub-scores). Name the layer when there is one: system prompt, guardrail,
 missing tool, tool data, tool definition, a person outside the schema,
 dividing the job, thinking, output tokens, compaction, or the workflow's own
-steps. Persist the score only via `set_run_grading` in Step 7.
+steps. Category C is the run's skill-use score. It is not a grade of any
+one skill. Persist the run score only via `set_run_grading` in Step 7.
+Grade each loaded skill separately in Step 8. Those grades do not change
+this total.
 
 ## Step 6: Record learnings as inbox entries
 
 Identify discrete, actionable learnings from Steps 2–4. If the run was clean and
 there is nothing to improve, create **no** entries and say so — you still must
-call `set_run_grading` in Step 7.
+call `set_run_grading` in Step 7 and grade every loaded skill in Step 8.
 
 Each learning names one layer and the evidence for it. It is one data point
 for triage, not a decision to edit the schema. Do not recommend a workflow
@@ -386,6 +394,10 @@ Omit a field only when the telemetry (or entity tag) does not have it.
 
 Capture the returned **entry reference** (8-character code) for Step 7.
 
+A skill whose content or `success_criteria` owns a problem is its own
+learning. Name the skill code. Keep `routing_type` **`EVAL`**. Do not turn
+that finding into a workflow rewrite.
+
 ## Step 7: Persist the grade
 
 Call `set_run_grading` **exactly once** with:
@@ -399,8 +411,45 @@ Call `set_run_grading` **exactly once** with:
 
 Re-evaluation overwrites the previous grade.
 
-## Step 8: Reply
+## Step 8: Grade each loaded skill
 
-Reply with one or two lines: the integer grade and band, a short rationale that
-names the layer when there is one, and how many inbox learnings you recorded.
-Do not create duplicate entries for the same learning.
+Skill grades sit beside the run grade. They do not change it, and they do
+not change categories A, B, or C.
+
+The skills to grade are the distinct `get_skill` codes in the **subject**
+telemetry. Skip this step when that run loaded no skills. Do not grade a
+skill this eval loaded while checking whether one exists. Do not call
+`get_skill` for a code you are grading: that records a new use and does not
+return `success_criteria`. The subject telemetry already has the body that
+run was given.
+
+For each distinct code, in order:
+
+1. Read that skill's body from the subject telemetry's `get_skill` result.
+   When the result is truncated, grade from what is there.
+2. Call `get_skill_success_criteria` with that `code`. Start from
+   `success_criteria`. When that is empty, start from `description`. A skill
+   with neither is judged on how its body was used.
+3. Assign an integer **0–100** for this skill in this run:
+   - **Helpfulness** — did the body help the workflow do the correct thing,
+     against those criteria?
+   - **Gaps** — was anything missing that would have changed behaviour for
+     the better, or prevented a mistake this run made?
+   - **Quality and length** — is it clean and easy to follow? Lose points
+     for contradicting itself, irrelevant information, broken links, criteria
+     that do not match the body, and unnecessary length.
+4. Call `set_skill_grading` **once** with:
+   - `run_reference` — the same `{{run.reference}}` as Step 7
+   - `skill_code` — that code
+   - `grading` — the integer 0–100
+
+One grade covers every load of that skill in the subject run. Do not call
+`set_skill_grading` twice for the same code. A clear skill problem is also
+an inbox learning in Step 6 when you have not already filed it.
+
+## Step 9: Reply
+
+Reply with one or two lines: the integer run grade and band, a short
+rationale that names the layer when there is one, each skill code and its
+grade (or that the run loaded none), and how many inbox learnings you
+recorded. Do not create duplicate entries for the same learning.

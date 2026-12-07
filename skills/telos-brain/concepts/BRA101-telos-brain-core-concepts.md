@@ -1,7 +1,7 @@
 ---
 name: Telos Brain Core Concepts
 code: BRA101
-version: 9
+version: 11
 description: The building blocks of a Telos Brain, how they relate, where
   knowledge lives (blueprints, journals, skills), the three ways a workflow
   runs (sync, async, bot), and the two authoring styles — the essential mental
@@ -86,7 +86,7 @@ Learning Centre: **BRA414**. Evals: **BRA207**. Deciding what to change:
 These are used deliberately and are not interchangeable:
 
 - **YAML** — for *structured wiring*: manifests, endpoints, parameters, categories, scopes.
-- **Markdown with YAML frontmatter** — for *long-form content*: skills, blueprint entries, and workflow instructions. The frontmatter carries metadata; the markdown body is the content itself. Skills may optionally declare a `tools:` list of tool names they need when loaded via `get_skill` (see BRA215).
+- **Markdown with YAML frontmatter** — for *long-form content*: skills, blueprint entries, and workflow instructions. The frontmatter carries metadata; the markdown body is the content itself. Skills may optionally declare a `tools:` list of tool names they need when loaded via `get_skill`, and optional `success_criteria` describing what good looks like (see BRA215).
 
 ---
 

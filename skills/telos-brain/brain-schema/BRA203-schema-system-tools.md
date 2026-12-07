@@ -1,7 +1,7 @@
 ---
 name: Schema System Tools
 code: BRA203
-version: 14
+version: 16
 description: The in-brain system tools that let a running brain inspect, edit,
   and create its own configuration-as-code schema — list_schema_files,
   search_schema_files, get_schema_file, update_schema_file, create_skill and
@@ -47,7 +47,7 @@ declarations for the rest of that run — see `WF-SKILL-UPDATE` for the wiring.
 | **`search_schema_files`** | Find files when you know part of the code or title. | `query` | CSV: `path,type,code,title` |
 | **`get_schema_file`** | Read the full canonical content (YAML or markdown) of one file. | `path` | file content |
 | **`update_schema_file`** | Apply a targeted string-replace edit to one file and persist it. | `path`, `str_replace_old`, `str_replace_new` | success / error |
-| **`create_skill`** | Create a skill in a SkillBook category with an auto-assigned code. | `skillbook_code`, `category_title`, `title`, `description`, `content` | new skill code / error |
+| **`create_skill`** | Create a skill in a SkillBook category with an auto-assigned code. | `skillbook_code`, `category_title`, `title`, `description`, `content`; optional `success_criteria` | new skill code / error |
 | **`create_schema_file`** | Create any supported schema file, validated the same way as a deploy. | `path`, `content` | confirmation (path + generated manifests wired) / error |
 
 The intended flow for edits is **list/search → get → update**: discover a path,
@@ -124,7 +124,11 @@ the agent can correct and retry.
 ## `create_skill`
 
 Requires `skillbook_code`, `category_title`, `title`, `description`, and
-`content`. Resolves the SkillBook by code and a category by title,
+`content`. Optional `success_criteria` is what good looks like when the skill
+is used (**BRA215**). It is stored on the skill and returned by
+`get_skill_success_criteria` (**BRA411**). Omit `success_criteria` to leave it empty.
+
+Resolves the SkillBook by code and a category by title,
 auto-assigns the next skill code in that category range
 (deleted codes stay reserved), defaults version to 1, and returns the new
 code (e.g. `BRA209`). Prefer this over `create_schema_file` for skills.

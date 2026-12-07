@@ -1,7 +1,7 @@
 ---
 name: Managing LLM Costs
 code: BRA212
-version: 13
+version: 15
 description: How to keep LLM spend down in a Telos Brain — aim for 80% cache
   reads (or turn on automatic caching), convert JSON tool data to markdown or
   CSV, treat tool definitions as mini-skills to cut retries, compact older
@@ -428,6 +428,7 @@ Discovery tools — inject these, they are small (**BRA411**):
 | `find_available_skills` | Semantic search: natural-language `query` → top matching codes |
 | `list_skills` | Full SkillBook catalogue as CSV (`code,name,description`) |
 | `get_skill` | Load the full markdown body for one `code` |
+| `get_skill_success_criteria` | Eval only: a short JSON of code, name, description, and `success_criteria`. It does not load the skill body |
 
 Skill content should itself disclose progressively: keep each skill short,
 split when it covers too much, and point at related codes (`see **BRA201**
