@@ -1,7 +1,7 @@
 ---
 name: Run Grading System Tool
 code: BRA406
-version: 8
+version: 9
 description: The set_run_grading and set_skill_grading system tools — how
   eval workflows persist a 0–100 quality score on a run (and optionally link
   an inbox entry) and a separate 0–100 score for each skill that run loaded.
@@ -138,4 +138,4 @@ Ungraded runs show no tag and do not appear in the chart.
 | **BRA215** | `success_criteria` on the skill file; snapshot `usage_30_days` / `grading_30_days` |
 | **BRA204** | `{{run.reference}}` / `{{run.telemetry}}` template tags |
 | **BRA405** | `create_inbox_entry` and other inbox system tools |
-| **BRA403** | Run OTEL shape and when a run becomes eval-eligible |
+| **BRA403** | Run OTEL shape; `POST /runs/{runId}/eval` returns the run grade and per-skill grades |

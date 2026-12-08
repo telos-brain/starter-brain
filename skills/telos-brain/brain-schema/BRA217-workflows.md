@@ -343,7 +343,7 @@ top-k: 40                      # omit | whole number from 0 to 10000 (Claude, Op
 min-p: 0.05                    # omit | number from 0 to 1 inclusive (OpenRouter, local)
 presence-penalty: -0.5         # omit | number from -2 to 2 inclusive (OpenAI, Azure, OpenRouter, local)
 max-recursion-depth: 5         # 5 (default) | max nesting depth for recursive workflow invocations
-max-runs-per-hour: 50          # 50 (default) | max executions of this workflow per rolling hour
+max-runs-per-hour: 120         # 120 (default) | max executions of this workflow per rolling hour
 ---
 ```
 
@@ -362,7 +362,7 @@ max-runs-per-hour: 50          # 50 (default) | max executions of this workflow 
 | `min-p` | omit the field | a number from `0` to `1` inclusive, at most three decimal places |
 | `presence-penalty` | omit the field | a number from `-2` to `2` inclusive, at most two decimal places |
 | `max-recursion-depth` | `5` | a positive integer |
-| `max-runs-per-hour` | `50` | a positive integer |
+| `max-runs-per-hour` | `120` | a positive integer |
 
 Notes:
 
@@ -419,7 +419,7 @@ Notes:
 - `max-runs-per-hour` caps how many times this workflow may execute in a rolling
   one-hour window. High-frequency system workflows (for example `WF-EVAL`) should
   set an elevated value so they are not throttled under load. Omit the field to
-  use the default of `50`.
+  use the default of `120`.
 
 ## 3a. Entity and unit-of-work scope (`entity`, `unit-of-work`)
 

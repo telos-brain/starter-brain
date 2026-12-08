@@ -1,7 +1,7 @@
 ---
 name: "Execution API: Workflow Execution & Telemetry"
 code: BRA403
-version: 34
+version: 36
 description: How to list a brain's workflows (with pending inbox-task counts),
   run them synchronously (SSE streaming), asynchronously (fire-and-forget
   with callback), or in bot mode (background turns that stay open on the same
@@ -13,10 +13,14 @@ description: How to list a brain's workflows (with pending inbox-task counts),
   text, temperature, sampling parameters and turn totals on run
   telemetry. Documents when a run settles Failed (max-turns exhausted, final
   max_tokens with no retries). Also notes when a Completed, Failed, or
-  AwaitingInput run becomes eligible for learning evals (BRA207). A tool that
-  requires approval leaves the run AwaitingApproval instead (BRA218). Documents
-  SSRF rules for callbackUrl (allowed-callback-domains), including the bot
-  callback stored for send_to_user (BRA419).
+  AwaitingInput run becomes eligible for learning evals (BRA207).
+  POST /runs/{runId}/eval starts that eval (GUID or 8-character reference,
+  no body), or returns eval_running, eval_finished (run grade, per-skill
+  grades, and the eval's final message), or eval_failed. It does not start
+  a second eval; the admin Run eval button still allows re-evaluation.
+  A tool that requires approval leaves the run AwaitingApproval instead
+  (BRA218). Documents SSRF rules for callbackUrl (allowed-callback-domains),
+  including the bot callback stored for send_to_user (BRA419).
 ---
 
 # Execution API: Workflow Execution & Telemetry
@@ -467,9 +471,11 @@ Closes an open session, transitioning it to `Completed` so it becomes eligible f
 learning evaluation (**BRA207**). If the brain has a `type: EVAL` workflow
 whose `workflowrun:complete` trigger carries a learning-mode qualifier,
 an eval is enqueued automatically. Omit the trigger (or leave it
-unqualified) for manual-only — use the admin UI **Run eval** button on the
-run detail page (or `POST /brains/{instance}/runs/{runId}/eval` on the
-Management API). The button is type-based and ignores the trigger.
+unqualified) for manual-only. Start or fetch that eval yourself with
+`POST /runs/{runId}/eval` on this API (see [Run evals](#run-evals)). The
+admin UI **Run eval** button (`POST /brains/{instance}/runs/{runId}/eval`
+on the Management API) is the same kind of start, and it can start again.
+Both ignore the trigger.
 
 Response `200 OK`:
 
@@ -619,6 +625,87 @@ Returns `404 Not Found` if the unit of work does not belong to the brain.
 
 ---
 
+## Run evals
+
+### `POST /runs/{runId}/eval` — start or fetch the eval for a run (BRA622)
+
+Starts the learning eval (**BRA207**, every active `type: EVAL` workflow,
+for example `WF-EVAL-RUN`) for one workflow run, or returns the eval that
+already exists. `runId` is the run's GUID id or its lowercase 8-character
+reference (`[a-z0-9]{8}`). No request body. The brain is the one on the API
+key; a run that belongs to another brain, or a deleted run, is `404`.
+
+The trigger on the eval workflow is ignored, the same way the admin **Run
+eval** button ignores it. The first call starts one eval run per active
+`EVAL` workflow. `evalRunId` in that response is the first of those runs
+(workflows are ordered by code). Each eval run is linked to the run it
+grades by `ParentWorkflowRunId`, the same link the admin run detail uses.
+
+A later call does not start another eval. If any eval for the run is
+still in flight, the response is `eval_running`, including when another
+eval for that run has already finished. Grades and `results` are returned
+only when every eval has settled, and they come from the latest one.
+
+| State | HTTP | `status` |
+|---|---|---|
+| No eval yet — the eval workflows are started | `202` | `eval_started` |
+| An eval is `Queued`, `Scheduled`, `Running`, `AwaitingApproval`, or `AwaitingInput` | `200` | `eval_running` |
+| No eval is in flight, and the latest eval run completed | `200` | `eval_finished` |
+| No eval is in flight, and the latest eval run failed (not restarted) | `200` | `eval_failed` |
+
+Started / running (`message` is `Eval started` or `Eval running`):
+
+```json
+{
+  "runId": "44291...",
+  "runReference": "ab12cd34",
+  "status": "eval_running",
+  "message": "Eval running",
+  "evalRunId": "9f3c..."
+}
+```
+
+Finished (`eval_failed` has the same shape; `message` is `Eval failed`):
+
+```json
+{
+  "runId": "44291...",
+  "runReference": "ab12cd34",
+  "status": "eval_finished",
+  "message": "Eval finished",
+  "evalRunId": "9f3c...",
+  "workflowGrading": 82,
+  "skills": [
+    { "skillCode": "BRA111", "grading": 70 },
+    { "skillCode": "BRA222", "grading": null }
+  ],
+  "results": "Final message from the eval run"
+}
+```
+
+- `workflowGrading` is the subject run's grade (`set_run_grading`). It can
+  be `null` when the eval finished without grading.
+- `skills` is one entry per skill the subject run loaded (`SkillUsages`,
+  first-use order). `grading` is the score `set_skill_grading` wrote, or
+  `null`. A failed-over load is omitted when the skill also has a current use.
+- `results` is the latest eval run's final assistant message: the last
+  assistant row that is not a tool call and not a phase or status line.
+  It can be `null`.
+- On `eval_failed`, grades and `results` are whatever was recorded. The
+  call does not start a replacement eval.
+
+Errors:
+
+| HTTP | `error` | When |
+|---|---|---|
+| `404` | `No run with id '…' was found.` | Unknown id or reference, another brain's run, or a deleted run. The sentence is the `error` field. An uppercase reference does not match. |
+| `409` | `run_not_evaluable` | The run is not `Completed`, `Failed`, or `AwaitingInput` (so `Queued`, `Running`, `Scheduled`, and `AwaitingApproval` are refused), or the run is itself an eval. Body also has `message`. |
+| `409` | `no_eval_workflow` | The brain has no `EVAL` workflow. Body also has `message`. |
+| `402` | `out_of_credit`, `daily_spend_limit_reached`, or `monthly_spend_limit_reached` | The credit or spend-limit gate refused the start. Body is `{ "error", "message" }`. |
+
+The admin **Run eval** button (`POST /brains/{instance}/runs/{runId}/eval`,
+Management API) still allows re-evaluation. This endpoint does not.
+
 ## Endpoint Summary
 
 | Method | Path | Purpose | Success |
@@ -629,5 +716,6 @@ Returns `404 Not Found` if the unit of work does not belong to the brain.
 | `POST` | `/runs/{id}/messages` | Continue an open chat session (sync streams SSE; bot returns JSON) | `200` (stream) or `202` |
 | `POST` | `/runs/{id}/stop` | Stop an in-flight turn and leave the session open | `200` |
 | `POST` | `/runs/{id}/complete` | Close an open chat session | `200` |
+| `POST` | `/runs/{id}/eval` | Start the eval for a run, or return running / results | `202` or `200` |
 | `GET` | `/runs/{id}/telemetry` | Run telemetry (OTEL GenAI) | `200` |
 | `GET` | `/units-of-work/{id}/telemetry` | Merged context/data telemetry | `200` |

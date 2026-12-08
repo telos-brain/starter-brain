@@ -1,14 +1,16 @@
 ---
 name: Learning Eval Workflows
 code: BRA207
-version: 19
+version: 20
 description: How to author type EVAL (workflow-run) and TRIGGERED
   (unit-of-work) learning-eval workflows that grade a completed unit of work
   or workflow run, inject telemetry via template tags, persist a 0–100 score
   with set_run_grading, grade each skill the run loaded with
   get_skill_success_criteria and set_skill_grading, and create inbox
   learnings with create_inbox_entry — including the Run eval button (type)
-  and automatic runs (trigger).
+  and automatic runs (trigger). Callers start or fetch a run's eval with
+  POST /runs/{runId}/eval on the Execution API (BRA403). That call does
+  not re-evaluate a run that already has an eval.
 ---
 
 # Learning Eval Workflows
@@ -28,7 +30,7 @@ There are two eval surfaces:
 This skill focuses on **authoring** those workflows in the brain schema. For the
 `set_run_grading` and `set_skill_grading` contracts, see **BRA406**. For reading
 a skill's `success_criteria`, see **BRA411**. For the inbox lifecycle after
-learnings land, see **BRA404** / **BRA405**. For run OTEL shape, see **BRA403**.
+learnings land, see **BRA404** / **BRA405**. For run OTEL shape, and for `POST /runs/{runId}/eval`, see **BRA403**.
 For all template tags, see **BRA204**. Skill file fields: **BRA215**.
 
 ---
@@ -217,8 +219,18 @@ grades (BRA215). The skill page shows them.
    traffic-light grade when `set_run_grading` succeeded; each graded skill
    shows on that skill's usage chart.
 
-Re-evaluation is allowed — the button can be used again on the same run
-(overwrites the previous grade).
+Re-evaluation is allowed from the button — it can be used again on the same
+run (overwrites the previous grade).
+
+Callers outside the admin UI use the Execution API instead of the button:
+
+`POST /runs/{runId}/eval` (BRA403). `runId` is the subject run's GUID or its
+8-character reference. No body. The first call starts every active `EVAL`
+workflow for that run and ignores `trigger`, the same override as the button.
+A later call returns that eval: still running, finished (run grade, per-skill
+grades, and the eval's final message), or failed. It does **not** start
+another eval, including after a failure. Use the button when you need to
+grade the run again.
 
 ---
 
@@ -368,7 +380,7 @@ Avoid:
 | **BRA222** | What to change once a learning is trusted (tool, prompt, budget, or a person) |
 | **BRA217** | Workflow frontmatter (`type`, `trigger`, `trigger-mode`, tools) |
 | **BRA204** | `run.reference`, `run.telemetry`, `unitOfWork.*` tag taxonomy |
-| **BRA403** | OTEL run telemetry shape; session close → eligible for eval |
+| **BRA403** | OTEL run telemetry; `POST /runs/{runId}/eval` starts or fetches the eval |
 | **BRA404** | Inbox HTTP surface; inbox trigger stages (entry create vs task auto-run) |
 | **BRA405** | Inbox system tools (`create_inbox_entry`, `create_inbox_cluster`, …) |
 | **BRA406** | `set_run_grading` and `set_skill_grading` contracts and operator surfaces |
