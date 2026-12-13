@@ -1,0 +1,10 @@
+name: list_uow_runs
+version: 1
+description: >-
+  Lists the workflow runs on the currently active unit of work as a CSV keyed
+  by reference (Reference, Date, WorkflowCode, Status, Grading), oldest first.
+  Use get_uow_run for full run telemetry. Operates on the active unit of work
+  only.
+system:
+  tool: list_uow_runs
+parameters: []

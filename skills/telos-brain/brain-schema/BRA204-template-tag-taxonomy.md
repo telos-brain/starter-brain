@@ -2,7 +2,7 @@
 name: Template Tag Taxonomy
 code: BRA204
 description: Canonical reference for double-curly-bracket template tags used in workflow Instructions, tool response-markdown / error-markdown, and tool audit title / body. Covers the input scope from Execution API variables, workflow-tool / run_workflow parameters, and input-tools mappings, and the arguments scope for the call being audited.
-version: 29
+version: 32
 ---
 
 # Template Tag Taxonomy
@@ -130,8 +130,8 @@ Region: {{entity.region}}
 
 | | |
 | --- | --- |
-| **Type** | Scalars + variable bag + two enumerable collections |
-| **Sort** | Date ascending (then creation order) for both collections |
+| **Type** | Scalars + variable bag + markdown summary + three enumerable collections |
+| **Sort** | Date ascending (then creation order) for every collection, `runs` included |
 | **Requires** | A unit of work on the run, and that unit of work found; otherwise only `unitOfWork.resolved` (false) is set |
 
 | Field | Description |
@@ -139,17 +139,91 @@ Region: {{entity.region}}
 | `unitOfWork.resolved` | `true` when the run has a unit of work **and** it was found; `false` otherwise. `{{#if unitOfWork}}` and `{{#if unitOfWork.resolved}}` are both false in that case |
 | `unitOfWork.title` | Unit-of-work title |
 | `unitOfWork.name` | Same value as `unitOfWork.title` |
-| `unitOfWork.{variableKey}` | Value of a unit-of-work variable. Reserved fields (`resolved`, `title`, `name`, `context`, `data`, `combined`) win over a variable with the same key |
+| `unitOfWork.reference` | The unit of work's 8-character reference. A variable named `reference` wins (BRA633) |
+| `unitOfWork.status` | `Open`, `InProgress`, `Complete`, `Cancelled` or `Failed`. A variable named `status` wins (BRA633) |
+| `unitOfWork.date` | Created date, `yyyy-MM-dd` (UTC). A variable named `date` wins (BRA633) |
+| `unitOfWork.entityName` | Name of the unit of work's entity, blank if not found. A variable named `entityName` wins (BRA633) |
+| `unitOfWork.summary` | Markdown overview for evals (BRA633) — see below |
+| `unitOfWork.retentionEnded` | `true` once the unit of work's retention has ended and its context and data are gone (BRA634); otherwise `false`. A variable with the same key wins |
+| `unitOfWork.retainUntil` | Retain-until date, `yyyy-MM-dd` (UTC); blank for units created before retention, which never expire (BRA634). A variable with the same key wins |
+| `unitOfWork.{variableKey}` | Value of a unit-of-work variable. Reserved fields (`resolved`, `title`, `name`, `summary`, `context`, `data`, `runs`, `combined`) win over a variable with the same key |
 
 | Collection | Item fields (short form inside the loop) |
 | --- | --- |
-| `unitOfWork.context` | `date`, `time`, `title`, `source`, `body` |
-| `unitOfWork.data` | `date`, `time`, `title`, `source`, `body` |
+| `unitOfWork.context` | `date`, `time`, `code`, `title`, `source`, `body` |
+| `unitOfWork.data` | `date`, `time`, `code`, `title`, `source`, `body` |
+| `unitOfWork.runs` | `date`, `time`, `workflowCode`, `workflowTitle`, `runId`, `reference`, `code`, `status`, `grading` |
 
 Notes:
 
-- `date` is `yyyy-MM-dd`; `time` is `HH:mm` (from the record's timestamp).
+- `date` is `yyyy-MM-dd`; `time` is `HH:mm` (from the record's timestamp, UTC).
 - Context `body` is the narrative message; data `title` is the record type.
+- `code` is the entry's 8-character reference — the value `get_uow_context`
+  (`uow_context_reference`), `get_uow_data` (`uow_data_reference`) and
+  `get_uow_run` (`run_reference`) take (BRA407). On a run, `code` and
+  `reference` are the same value; `runId` is the run's GUID (for people, not
+  for tools).
+- `runs` lists every workflow run linked to the unit of work, including an
+  eval running on it. `workflowCode` comes from the run's workflow; `grading`
+  is the run's 0–100 grade, blank when ungraded.
+- Retention (BRA634): once the unit of work's retention has ended, the
+  `context` and `data` loops are empty (even before the retention sweep deletes
+  the rows) and `unitOfWork.retentionEnded` is `true`. `runs`, the header
+  fields and variables are unaffected. See BRA402 for when retention ends.
+
+**`unitOfWork.summary`** (BRA633) is a ready-made markdown overview: the
+title and reference, entity, status, created and completed dates, then
+**Variables**, **Context** (date, code, title), **Data** (date, code, type)
+and **Runs** (date, workflow code, run ID, code, status) tables. No bodies or
+messages — read those with the BRA407 tools. Each table keeps the latest 100
+rows and says how many earlier rows were left out. Times are UTC. Blank when
+no unit of work is resolved. A **Retain until** line is shown when the unit of
+work has a retain-until date; once retention has ended (BRA634) the Context and
+Data sections say `The retention period has ended.` instead of a table.
+
+Variables: the summary lists only variables known to be non-sensitive.
+Unit-of-work variables have no sensitive flag yet (open decision on BRA633),
+so for now the Variables section says they are not shown and lists none.
+`unitOfWork.{variableKey}` still returns raw values, as before.
+
+```markdown
+{{unitOfWork.summary}}
+```
+
+renders like:
+
+```markdown
+# Unit of work: Triage Acme (uow00001)
+
+- **Entity:** Acme
+- **Status:** Complete
+- **Date:** 2026-12-01 09:00
+- **Completed:** 2026-12-01 10:00
+
+All times are UTC. Codes are 8-character references: use get_uow_context, get_uow_data and get_uow_run for full detail.
+
+## Variables
+
+_Unit-of-work variables are not shown: they are not yet marked sensitive or non-sensitive, so none can be shown safely._
+
+## Context
+
+| Date | Code | Title |
+|---|---|---|
+| 2026-12-01 09:01 | ctx00001 | Kickoff |
+
+## Data
+
+| Date | Code | Title |
+|---|---|---|
+| 2026-12-01 09:02 | dat00001 | quote |
+
+## Runs
+
+| Date | Workflow code | Run ID | Code | Status |
+|---|---|---|---|---|
+| 2026-12-01 09:05 | WF-CHAT | 6f0c…-… | runchat1 | Completed |
+```
 - There is **no** `unitOfWork.combined` scope. Interleave by using
   both blocks when you need narrative and structured data together.
 
@@ -181,6 +255,14 @@ Notes:
 {{#unitOfWork.context}}
 - {{title}}{{#if body}}: {{body}}{{/if}}
 {{/unitOfWork.context}}
+```
+
+**Example — runs with codes for `get_uow_run`:**
+
+```markdown
+{{#unitOfWork.runs}}
+- {{date}} {{time}} {{workflowCode}} `{{code}}` {{status}}
+{{/unitOfWork.runs}}
 ```
 
 ---
@@ -741,7 +823,7 @@ Notes:
 | Scope | Iteration | Scalar / item fields |
 | --- | --- | --- |
 | `entity` | — | `name`, `{variableKey}` |
-| `unitOfWork` | `.context`, `.data` | `date`, `time`, `title`, `source`, `body` |
+| `unitOfWork` | `.context`, `.data`, `.runs` | `resolved`, `title`, `name`, `reference`, `status`, `date`, `entityName`, `summary`, `{variableKey}`; context/data items `date`, `time`, `code`, `title`, `source`, `body`; run items `date`, `time`, `workflowCode`, `workflowTitle`, `runId`, `reference`, `code`, `status`, `grading` |
 | `run` | — | `reference` (AI-facing run code for `set_run_grading` and `set_skill_grading`), `telemetry` (full subject run as JSON, same as Export telemetry) |
 | `skillBooks` | root → `.categories` → `.skills` | `skillBook.*`, `category.*`, `skill.*` |
 | `now` | — | `utcDate`, `utcTime`, `utcDayOfWeek`, `localDate`, `localTime`, `localDayOfWeek` |
@@ -769,6 +851,7 @@ Reference workflows in `workflows/`:
 | --- | --- | --- |
 | Skill Update | `WF-SKILL-UPDATE` | Nested `{{#skillBooks}}` → `{{#skillBook.categories}}` → `{{#category.skills}}`, plus find / load / create / update via schema tools |
 | Unit of Work Context | `WF-UNIT-OF-WORK-CONTEXT` | Dual-block `{{#unitOfWork.context}}` and `{{#unitOfWork.data}}` with short-form fields; optional `{{entity.name}}` |
+| Learning Eval (unit of work) | `WF-EVAL` (salesmate, type `UOWEVAL`) | `{{unitOfWork.summary}}` first, then `get_uow_context` / `get_uow_data` / `get_uow_run` by code; `set_unit_of_work_grading` and `create_inbox_entry` (BRA207 / BRA407) |
 | Learning Eval (Run) | `WF-EVAL-RUN` | `{{run.reference}}` + `{{run.telemetry}}`; `set_run_grading`, `get_skill_success_criteria`, `set_skill_grading`, and `create_inbox_entry` (BRA207 / BRA406 / BRA411) |
 | Inbox Entry Context | `WF-INBOX-ENTRY-CONTEXT` | `{{inboxEntry.*}}` / `{{task.*}}` scalars and `{{#inboxTasks}}` iteration for TRIGGERED inbox workflows; instructions-only input |
 | Ask Question | `WF-ASK-QUESTION` | `{{input.question}}` from the `ask_question` workflow-tool parameters |

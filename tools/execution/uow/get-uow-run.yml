@@ -1,0 +1,17 @@
+name: get_uow_run
+version: 1
+description: >-
+  Retrieves one workflow run on the active unit of work by its 8-character
+  reference: workflow code, status, date, grading and the full run telemetry
+  (messages, tool calls, results). Use after list_uow_runs or the Runs list in
+  unitOfWork.summary. Operates on the active unit of work only.
+system:
+  tool: get_uow_run
+parameters:
+  - name: run_reference
+    param: run_reference
+    description: >-
+      Required. The 8-character lowercase alphanumeric reference of the
+      workflow run to retrieve.
+    type: string
+    required: true

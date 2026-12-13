@@ -1,7 +1,7 @@
 ---
 name: Tool Audit and Approval
 code: BRA218
-version: 7
+version: 8
 description: How an optional audit block on a tool records the call on Pro and
   Enterprise, and how requires-approval pauses the run until a person approves
   or declines. Load this when adding audit config, explaining a paused run, or
@@ -146,6 +146,21 @@ says the run is finishing. The next check returns the tool result, or the
 decline text. That is mode `response`, and the mode when `mode` is omitted.
 Modes `message` and `abort` send text or stop the turn; they are **BRA403**.
 
+### Bash tool mode
+
+In a `tool-mode: bash` workflow (**BRA424**) a tool that needs approval
+must be the only command in the bash call. In a command list or pipeline the
+whole call is rejected with exit 2 and nothing runs:
+
+```text
+bash: xero_void_invoice: requires approval, so it must be called by itself; run it as a single command
+```
+
+Run by itself it pauses as above. The audit row's tool call id is the bash
+call id plus a counter (`toolu_01#1`). On resume the result, or the decline
+text, is written as that bash call's result: stdout with exit 0, or
+`tool_name: message` with exit 1.
+
 ## 6. Audit log
 
 Brain section **Audit log**, Pro and Enterprise only.
@@ -163,5 +178,6 @@ Status colours: Pending amber, Approved green, Declined red, Recorded neutral.
 ## 7. Retention
 
 Stored **parameters** are cleared once the brain's message-retention period
-has passed. This is checked daily at midday. Title, body, status, actors, and
+has passed. This is checked continuously (about every 15 minutes, with a
+weekly catch-up). Title, body, status, actors, and
 timestamps stay. The audit row is not deleted.

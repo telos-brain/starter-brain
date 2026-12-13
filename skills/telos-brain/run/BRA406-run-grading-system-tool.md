@@ -1,7 +1,7 @@
 ---
 name: Run Grading System Tool
 code: BRA406
-version: 9
+version: 10
 description: The set_run_grading and set_skill_grading system tools — how
   eval workflows persist a 0–100 quality score on a run (and optionally link
   an inbox entry) and a separate 0–100 score for each skill that run loaded.
@@ -66,7 +66,7 @@ A short confirmation, e.g. `Grading set to 85 on run 'rungrade'. Inbox entry 'ab
 | | |
 | --- | --- |
 | **Purpose** | Persist a 0–100 grade for how well one skill was used in the subject run |
-| **When** | Once per distinct skill the subject run loaded with `get_skill`, after `get_skill_success_criteria` (BRA411) |
+| **When** | Once per distinct skill the subject run loaded — with `get_skill`, or inlined from the workflow's `injected-skills` — after `get_skill_success_criteria` (BRA411) |
 | **YAML** | `tools/inbox/set-skill-grading.yml` |
 
 ### Parameters
@@ -74,14 +74,14 @@ A short confirmation, e.g. `Grading set to 85 on run 'rungrade'. Inbox entry 'ab
 | Parameter | Required | Notes |
 | --- | --- | --- |
 | `run_reference` | Yes | The same 8-character reference passed to `set_run_grading` (`{{run.reference}}`). |
-| `skill_code` | Yes | A code that run loaded with `get_skill`. Copy it from the telemetry. |
+| `skill_code` | Yes | A code that run loaded. Copy it from a `get_skill` call or from an inlined `<skill:CODE - Title>` block in the telemetry. |
 | `grading` | Yes | Integer **0–100** inclusive. |
 
 ### Behaviour
 
 - Call it once per skill. That grade covers every time the run loaded that skill.
 - Calling again for the same run and skill overwrites that grade.
-- A code the run never loaded is an error and writes nothing. Grade only skills that appear as `get_skill` in the telemetry. When the run loaded none, skip this tool.
+- A code the run never loaded is an error and writes nothing. Grade only skills that appear as `get_skill` or as an inlined `<skill:CODE - Title>` block. When the run loaded none, skip this tool.
 - The run's own grade is unchanged.
 - Brain scoping is automatic; never pass a brain id.
 
@@ -105,7 +105,7 @@ Snapshot skill files carry the last 30 days as `usage_30_days` and, when any of 
    - `grading`: the integer score
    - `inbox_entry_reference`: the reference returned by `create_inbox_entry`
      when you want the grade tag to open that finding
-4. For each distinct skill code in the telemetry's `get_skill` calls:
+4. For each distinct skill code the run loaded (`get_skill` calls and inlined `<skill:CODE - Title>` blocks):
    - Call `get_skill_success_criteria` with that `code` (BRA411).
    - Grade 0–100 from its `success_criteria`, or from its `description` when
      the criteria are empty, on helpfulness, gaps, and quality and length

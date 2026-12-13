@@ -4,8 +4,8 @@
 name: Inbox
 description: >-
   System tools for creating, listing, reading and updating inbox entries and
-  their tasks, plus recording run and skill quality grades. Entries, tasks
-  and runs are addressed by short alphanumeric references.
+  their tasks, plus recording run, skill and unit-of-work quality grades.
+  Entries, tasks and runs are addressed by short alphanumeric references.
 tools:
   - ./list-inbox-entries.yml
   - ./get-inbox-entry.yml
@@ -17,3 +17,4 @@ tools:
   - ./update-inbox-task.yml
   - ./set-run-grading.yml
   - ./set-skill-grading.yml
+  - ./set-unit-of-work-grading.yml

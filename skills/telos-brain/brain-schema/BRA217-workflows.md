@@ -1,13 +1,13 @@
 ---
 name: Workflows
 code: BRA217
-version: 21
+version: 25
 description: How to author workflow markdown — frontmatter, types, triggers,
-  tools / available-tools, input-tools, LLM execution settings, session
-  timeout, external agent deployment, the MCP server URL for a type MCP
-  workflow, and how a workflow tool's execution-mode decides whether this
-  run waits. Load this when creating or editing a workflow, or when you
-  need that workflow's MCP URL.
+  tools / available-tools, tool-mode (tools or bash), input-tools, LLM
+  execution settings, session timeout, external agent deployment, the MCP
+  server URL for a type MCP workflow, and how a workflow tool's
+  execution-mode decides whether this run waits. Load this when creating
+  or editing a workflow, or when you need that workflow's MCP URL.
 ---
 
 # Workflows
@@ -27,7 +27,7 @@ name: Review Blueprint                 # REQUIRED (workflow title)
 code: WF-REVIEW                        # REQUIRED (unique workflow code)
 description: Reviews a blueprint submission and posts findings to the ticket.  # optional
 version: 1.1                           # optional (see **BRA201** versioning)
-type: RUNNABLE                         # optional; one of TOOL | RUNNABLE | TRIGGERED | EVAL | SYSTEM | SIMULATION | COMPACTION | PLAYBOOK | ONBOARDING | MCP | AUDITREVIEW (default RUNNABLE)
+type: RUNNABLE                         # optional; one of TOOL | RUNNABLE | TRIGGERED | EVAL | SYSTEM | SIMULATION | COMPACTION | PLAYBOOK | ONBOARDING | MCP | AUDITREVIEW | UOWEVAL (default RUNNABLE)
 # trigger: inbox:SKILL_UPDATE           # optional; TRIGGERED only — scalar or YAML list
 # trigger: inbox:SKILL_UPDATE:low      # optional learning-mode qualifier: low|medium|high
 # trigger: inbox:SKILL_UPDATE:high:10  # optional weight threshold (positive integer)
@@ -39,6 +39,7 @@ type: RUNNABLE                         # optional; one of TOOL | RUNNABLE | TRIG
 #   - inbox:WORKFLOW_UPDATE:medium
 # model: anthropic/claude-sonnet-5-5   # optional; provider/model (see BRA210)
 # failover-workflow: WF-BACKUP         # optional; other workflow code in this brain (§2a)
+# tool-mode: bash                      # optional; tools (default) | bash: one bash tool, tools in /bin (BRA424)
 # model: openai/gpt-4o                 # OpenAI
 # model: telosbrain/xai/grok-4.6       # Telos-hosted Grok (brain credit, 2× xAI list)
 # model: xai/grok-4.5                  # xAI / Grok (your key)
@@ -96,8 +97,8 @@ Rules:
 
 - `name` and `code` are required; the markdown **body must not be empty** (it's
   the instructions).
-- `type` (case-insensitive) must be one of `TOOL`, `RUNNABLE`, `TRIGGERED`, `EVAL`, `SYSTEM`, `SIMULATION`, `COMPACTION`, `PLAYBOOK`, `ONBOARDING`, `MCP`, `AUDITREVIEW`;
-  omitted defaults to `RUNNABLE`. `TOOL` = callable by another workflow (e.g. exposed via a `workflow` tool), `RUNNABLE` = executed manually, `TRIGGERED` = fired when an inbox / unit-of-work `trigger` matches, `EVAL` = workflow-run learning eval (the **Run eval** button; `trigger` is automatic-only — **BRA207**), `SYSTEM` = never invoked directly; referenced by other workflows via `system-prompt-code` to supply the system prompt. `SIMULATION` = tool-response synthesis for simulation interception; the active workflow of this type (not a specific code) handles intercepted API/MCP tools on a simulation run. `COMPACTION` = context summariser for auto-compaction and the `compact_context` system tool; at most one active per brain. `PLAYBOOK` = the **Build Playbook** button; resolved by type, not by code; at most one active per brain. `ONBOARDING` = the **Answer questions** survey; resolved by type, not by code; at most one active per brain. `MCP` = publishable Brain MCP endpoint (URL below). `AUDITREVIEW` = optional advisory review of a pending tool-call approval (Pro/Enterprise, `requires-approval` tools only); the platform starts it when the approval is recorded, passes the record as `{{input.title}}`, `{{input.body}}`, `{{input.parameters}}`, `{{input.toolName}}`, `{{input.initiatingMember}}` and `{{input.runId}}`, and stores the final reply as the approval's Review. It never approves, declines, or edits the approval. Resolved by type; when more than one is active the lowest code wins.
+- `type` (case-insensitive) must be one of `TOOL`, `RUNNABLE`, `TRIGGERED`, `EVAL`, `SYSTEM`, `SIMULATION`, `COMPACTION`, `PLAYBOOK`, `ONBOARDING`, `MCP`, `AUDITREVIEW`, `UOWEVAL`;
+  omitted defaults to `RUNNABLE`. `TOOL` = callable by another workflow (e.g. exposed via a `workflow` tool), `RUNNABLE` = executed manually, `TRIGGERED` = fired when an inbox `trigger` matches, `EVAL` = workflow-run learning eval (the **Run eval** button; `trigger` is automatic-only — **BRA207**), `SYSTEM` = never invoked directly; referenced by other workflows via `system-prompt-code` to supply the system prompt. `SIMULATION` = tool-response synthesis for simulation interception; the active workflow of this type (not a specific code) handles intercepted API/MCP tools on a simulation run. `COMPACTION` = context summariser for auto-compaction and the `compact_context` system tool; at most one active per brain. `PLAYBOOK` = the **Build Playbook** button; resolved by type, not by code; at most one active per brain. `ONBOARDING` = the **Answer questions** survey; resolved by type, not by code; at most one active per brain. `MCP` = publishable Brain MCP endpoint (URL below). `AUDITREVIEW` = optional advisory review of a pending tool-call approval (Pro/Enterprise, `requires-approval` tools only); the platform starts it when the approval is recorded, passes the record as `{{input.title}}`, `{{input.body}}`, `{{input.parameters}}`, `{{input.toolName}}`, `{{input.initiatingMember}}` and `{{input.runId}}`, and stores the final reply as the approval's Review. It never approves, declines, or edits the approval. Resolved by type; when more than one is active the lowest code wins. `UOWEVAL` = unit-of-work learning eval (the unit of work **Run eval** button and bulk eval; every active one runs; `trigger: unitofwork:complete` also runs it automatically when a unit of work completes — **BRA207**).
 - Well-known `trigger` values include `inbox:<RoutingType>` / `inbox:*` (inbox
   learning loop), `unitofwork:complete` (unit-of-work learning eval), and
   `workflowrun:complete[:<workflow-code>|*][:<learning-mode>]` (workflow-run
@@ -344,6 +345,9 @@ min-p: 0.05                    # omit | number from 0 to 1 inclusive (OpenRouter
 presence-penalty: -0.5         # omit | number from -2 to 2 inclusive (OpenAI, Azure, OpenRouter, local)
 max-recursion-depth: 5         # 5 (default) | max nesting depth for recursive workflow invocations
 max-runs-per-hour: 120         # 120 (default) | max executions of this workflow per rolling hour
+bash-timeout-seconds: 1800     # 600 (default) | tool-mode bash only: default timeout_seconds, 1 to 3600 (BRA424)
+bash-max-output-chars: 40000   # 20000 (default) | tool-mode bash only: default max_output_chars (auto-spill threshold)
+bash-max-output-ceiling: 50000 # 100000 (default) | tool-mode bash only: most max_output_chars a call may ask for (lower only)
 ---
 ```
 
@@ -363,6 +367,9 @@ max-runs-per-hour: 120         # 120 (default) | max executions of this workflow
 | `presence-penalty` | omit the field | a number from `-2` to `2` inclusive, at most two decimal places |
 | `max-recursion-depth` | `5` | a positive integer |
 | `max-runs-per-hour` | `120` | a positive integer |
+| `bash-timeout-seconds` | `600` | a whole number from `1` to `3600` (the system maximum timeout) |
+| `bash-max-output-chars` | `20000` | a whole number from `1` to the workflow's output ceiling |
+| `bash-max-output-ceiling` | `100000` | a whole number from `1` to `100000` (a workflow can only lower it) |
 
 Notes:
 
@@ -420,6 +427,15 @@ Notes:
   one-hour window. High-frequency system workflows (for example `WF-EVAL`) should
   set an elevated value so they are not throttled under load. Omit the field to
   use the default of `120`.
+- `bash-timeout-seconds`, `bash-max-output-chars` and `bash-max-output-ceiling`
+  apply only to `tool-mode: bash` (**BRA424**). They set the default
+  `timeout_seconds`, the default `max_output_chars` (output over it is saved
+  to `/_output/N.txt`) and the most `max_output_chars` one call may ask for. The
+  bash tool's description shows the workflow's values. The maximum timeout of
+  3,600 seconds is set by the system and cannot be changed per workflow, and the
+  output ceiling can only be lowered. A value out of range fails the deploy.
+  Lowering `bash-max-output-chars` means more outputs are saved to
+  `/_output/N.txt` with a preview.
 
 ## 3a. Entity and unit-of-work scope (`entity`, `unit-of-work`)
 

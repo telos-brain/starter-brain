@@ -1,14 +1,15 @@
 ---
 name: Learning Eval Workflows
 code: BRA207
-version: 20
-description: How to author type EVAL (workflow-run) and TRIGGERED
+version: 23
+description: How to author type EVAL (workflow-run) and UOWEVAL
   (unit-of-work) learning-eval workflows that grade a completed unit of work
   or workflow run, inject telemetry via template tags, persist a 0–100 score
   with set_run_grading, grade each skill the run loaded with
   get_skill_success_criteria and set_skill_grading, and create inbox
   learnings with create_inbox_entry — including the Run eval button (type)
-  and automatic runs (trigger). Callers start or fetch a run's eval with
+  and automatic runs (trigger). A UOWEVAL eval reads {{unitOfWork.summary}}
+  first and pulls context, data and runs by code with the BRA407 tools. Callers start or fetch a run's eval with
   POST /runs/{runId}/eval on the Execution API (BRA403). That call does
   not re-evaluate a run that already has an eval.
 ---
@@ -24,7 +25,7 @@ There are two eval surfaces:
 
 | Surface | Identity | Automatic trigger | Telemetry in instructions | Typical code |
 | --- | --- | --- | --- | --- |
-| Unit of work | `type: TRIGGERED` + code `WF-EVAL` | `unitofwork:complete` | `{{#unitOfWork.context}}` / `{{#unitOfWork.data}}` (BRA204) | `WF-EVAL` |
+| Unit of work | `type: UOWEVAL` (BRA632) | `unitofwork:complete` (optional; omit for Run eval only) | `{{unitOfWork.summary}}` (BRA633), then `get_uow_context` / `get_uow_data` / `get_uow_run` by code (BRA204 / BRA407) | `WF-EVAL` |
 | Workflow run | `type: EVAL` | `workflowrun:complete[:<code>][:<mode>]` (optional) | `{{run.telemetry}}` + `{{run.reference}}` / `{{run.workflowName}}` / `{{run.entityName}}` / `{{run.unitOfWorkName}}` (BRA204) | `WF-EVAL-RUN` |
 
 This skill focuses on **authoring** those workflows in the brain schema. For the
@@ -114,8 +115,9 @@ Reference (use this exact value for set_run_grading and set_skill_grading): {{ru
    - `run_reference` — the subject reference shown above ({{run.reference}})
    - `grading` — the integer 0–100
    - `inbox_entry_reference` — optional; the primary learning's reference
-6. Grade every distinct skill the telemetry shows as a `get_skill` call.
-   For each code, call `get_skill_success_criteria`, then `set_skill_grading`
+6. Grade every distinct skill the run loaded. A loaded skill is a `get_skill`
+   call in the telemetry, or a `<skill:CODE - Title>` block inlined at the start
+   of the run (`injected-skills`). For each code, call `get_skill_success_criteria`, then `set_skill_grading`
    once with `run_reference` ({{run.reference}}), `skill_code`, and `grading`
    (0–100). Start from `success_criteria`; when that is empty, start from
    `description`. Judge helpfulness, gaps, and quality and length. One grade
@@ -301,25 +303,80 @@ trigger (operator override). `trigger-mode` does not affect either path.
 
 ## 3. Unit-of-work eval
 
-This path is independent of run evals:
+This path is independent of run evals. The unit-of-work eval is resolved by
+**type**, not by code (BRA632):
 
 ```markdown
 ---
-code: WF-EVAL
-type: TRIGGERED
-trigger: unitofwork:complete
+code: WF-EVAL            # any code; the type is what matters
+type: UOWEVAL
+trigger: unitofwork:complete   # optional: automatic on completion
 # trigger-mode is not used when a unit of work completes
+tools:
+  - list_uow_context
+  - get_uow_context
+  - list_uow_data
+  - get_uow_data
+  - list_uow_runs
+  - get_uow_run
+  - set_unit_of_work_grading
+  - create_inbox_entry
 ---
 ```
 
-Instructions use unit-of-work logs, not run telemetry. `set_run_grading` and
-`set_skill_grading` apply to **workflow runs** — use them on the run-eval path
-(`WF-EVAL-RUN`), not the UoW convention path, unless you also have a subject
-run reference and that run's loaded skills.
+| | Behaviour |
+| --- | --- |
+| `type: UOWEVAL` | Identity. Shows **Run eval** on the unit of work page and enables bulk eval on the entity's Units of work tab whenever an active `UOWEVAL` workflow exists. Every active `UOWEVAL` workflow runs. |
+| `trigger: unitofwork:complete` | Automatic: also runs when `POST /units-of-work/{id}/complete` succeeds. Omit for Run eval only. |
+| Status rule | Only `Complete` units of work are evaluated (others return 409). |
+| Re-eval | Allowed from Run eval / the API; refused (409 `eval_running`) while an eval run for the unit of work is still in flight. Bulk eval skips units that already have an eval. |
+| Tracking | `UnitsOfWork.EvalRunId` holds the latest eval run, `EvalCompletedDate` when an eval was attempted, and `Grading` (0–100) the grade. |
 
-Starts when `POST /units-of-work/{id}/complete` succeeds. The brain runs the workflow
-with code **`WF-EVAL`** by convention. Prefer a separate code
-(`WF-EVAL-RUN`) for run evals so the two paths do not collide.
+Grade with **`set_unit_of_work_grading`** (`grading` 0–100; omit
+`unit_of_work_reference` to grade the unit of work the eval run is scoped to;
+optional `inbox_entry_reference`). `set_run_grading` and `set_skill_grading`
+apply to **workflow runs** — use them on the run-eval path (`WF-EVAL-RUN`).
+
+### 3.1 Summary first, detail on demand (BRA633)
+
+Put `{{unitOfWork.summary}}` in the Instructions. It is a short markdown
+overview — entity, title, status, dates, then Context, Data and Runs tables of
+date, **code** and title (BRA204). It carries no bodies, so a long unit of
+work stays small. Then tell the eval to open what matters by code:
+
+| Need | Tool (BRA407) | Parameter |
+| --- | --- | --- |
+| A context entry's message | `get_uow_context` | `uow_context_reference` |
+| A data entry's body | `get_uow_data` | `uow_data_reference` |
+| A workflow run's full telemetry (same document as Export telemetry) | `get_uow_run` | `run_reference` |
+| Everything, when the summary says earlier entries were left out (it keeps 100 per section) | `list_uow_context` / `list_uow_data` / `list_uow_runs` | — |
+
+```markdown
+# Instructions
+
+{{unitOfWork.summary}}
+
+Read the summary, then open the context, data and runs that matter with
+get_uow_context, get_uow_data and get_uow_run (by code). Grade the unit of work
+0–100 with set_unit_of_work_grading and create one inbox entry per learning.
+```
+
+Every tool above must be listed under `tools:` and declared by a tool group the
+brain deploys (`tools/uow/` in the brain schema). A tool the workflow lists but
+the brain does not declare fails the deploy. The tools work on a `Complete`
+unit of work. The eval's own run is in the Runs list too — skip it. Pick the
+subject workflow code for `create_inbox_entry.workflow_name` from the Runs
+list. The Variables section lists only non-sensitive variables; until
+unit-of-work variables can be marked sensitive it lists none.
+
+The older pattern — `{{#unitOfWork.context}}` / `{{#unitOfWork.data}}` loops
+with full bodies in the prompt — still works, now with a `code` field on each
+item.
+
+Start one on demand with `POST /units-of-work/{id}/eval` (Execution API) or
+`POST /brains/{instance}/units-of-work/{id}/eval` (Management API). The old
+convention (code `WF-EVAL`, `type: TRIGGERED`) no longer runs — change the
+type to `UOWEVAL`.
 
 ---
 
@@ -329,7 +386,8 @@ with code **`WF-EVAL`** by convention. Prefer a separate code
 | --- | --- | --- |
 | `{{run.reference}}` | `run` | Subject run's 8-character AI-facing reference (for `set_run_grading` and `set_skill_grading`) |
 | `{{run.telemetry}}` | `run` | The subject run, same `run` object as Export telemetry. Full messages and thinking |
-| `{{#unitOfWork.context}}` / `{{#unitOfWork.data}}` | `unitOfWork` | The eval run has a unit of work |
+| `{{unitOfWork.summary}}` | `unitOfWork` | The eval run has a unit of work; blank otherwise (BRA633) |
+| `{{#unitOfWork.context}}` / `{{#unitOfWork.data}}` / `{{#unitOfWork.runs}}` | `unitOfWork` | The eval run has a unit of work. Items carry `code` for the BRA407 get tools |
 
 Unresolvable tags render blank (BRA204 silent-blank contract). Always put the
 telemetry blocks in the Instructions, not only in the short trigger message.
@@ -379,7 +437,8 @@ Avoid:
 | --- | --- |
 | **BRA222** | What to change once a learning is trusted (tool, prompt, budget, or a person) |
 | **BRA217** | Workflow frontmatter (`type`, `trigger`, `trigger-mode`, tools) |
-| **BRA204** | `run.reference`, `run.telemetry`, `unitOfWork.*` tag taxonomy |
+| **BRA204** | `run.reference`, `run.telemetry`, `unitOfWork.*` tag taxonomy (incl. `unitOfWork.summary`, `unitOfWork.runs`) |
+| **BRA407** | Unit-of-work read tools for UOWEVAL evals (`get_uow_context`, `get_uow_data`, `get_uow_run`, lists) |
 | **BRA403** | OTEL run telemetry; `POST /runs/{runId}/eval` starts or fetches the eval |
 | **BRA404** | Inbox HTTP surface; inbox trigger stages (entry create vs task auto-run) |
 | **BRA405** | Inbox system tools (`create_inbox_entry`, `create_inbox_cluster`, …) |

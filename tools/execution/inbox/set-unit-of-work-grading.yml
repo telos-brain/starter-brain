@@ -1,0 +1,32 @@
+name: set_unit_of_work_grading
+version: 1
+description: >-
+  Records a quality grade (0–100) against a completed unit of work (BRA632),
+  optionally linking an inbox entry that explains the grade. Used by
+  unit-of-work eval workflows (type UOWEVAL) after applying their rubric —
+  this tool only persists the score. Defaults to the unit of work the current
+  run is scoped to.
+system:
+  tool: set_unit_of_work_grading
+parameters:
+  - name: grading
+    param: grading
+    description: >-
+      Required. Quality score to record, integer 0–100 inclusive.
+    type: string
+    required: true
+  - name: unit_of_work_reference
+    param: unit_of_work_reference
+    description: >-
+      Optional. The 8-character lowercase alphanumeric reference of the unit
+      of work to grade. Omit it in a UOWEVAL workflow to grade the unit of work
+      the eval run is scoped to.
+    type: string
+  - name: inbox_entry_reference
+    param: inbox_entry_reference
+    description: >-
+      Optional. The 8-character lowercase alphanumeric reference of an
+      InboxEntry that explains the grade (typically the primary learning just
+      created via create_inbox_entry). Linked to the unit of work when it is
+      not linked to one already.
+    type: string

@@ -114,6 +114,7 @@ workflows:
   - workflows/review-blueprint.md
   - workflows/research.md
   - workflows/eval.md
+  - workflows/UOW_eval.md
   - workflows/wf-sim.md
   - workflows/wf-compact.md
   - workflows/wf-inbox-plan.md

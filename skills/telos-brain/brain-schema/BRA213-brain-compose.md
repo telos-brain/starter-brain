@@ -1,7 +1,7 @@
 ---
 name: Brain Compose Manifest
 code: BRA213
-version: 8
+version: 9
 description: How to author brain-compose.yml — name, models, entities, units of
   work, variables, journals, checkpoint strategy, and the outbound
   callback-domain allowlist. Load this when creating or editing the compose file.
@@ -272,3 +272,8 @@ Configure every harness hostname that will receive async completion callbacks or
 declared-tool webhooks before deploying tools / using async runs against those
 hosts.
 
+## 4. Workflow tool mode and deploy validation
+
+A workflow file may set `tool-mode: tools | bash` (**BRA217**, **BRA424**). Omitted means `tools`, which is unchanged. Any other value fails the deploy with `invalid tool-mode`.
+
+When a workflow sets `tool-mode: bash`, deploy also fails if one of its `tools` or `available-tools` has the same name as a bash command (for example `ls` or `cat`). A bash command wins at run time, so rename the tool. Tools-mode workflows are not checked.

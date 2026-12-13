@@ -1,12 +1,14 @@
 ---
 name: "Execution API: Entities & Units of Work"
 code: BRA402
-version: 8
+version: 12
 description: How to create, list, update, and delete entities, and how to
   create, list, read, and complete units of work via the Execution API —
   including paged lists, optional variable inclusion, sensitive-value masking,
-  appending context and data logs, and completing a unit of work to trigger
-  the learning eval.
+  appending context and data logs, completing a unit of work to trigger
+  the learning eval, reading the files a bash-mode run or unit of work
+  wrote (list, preview, download), adding a text file to a run's file
+  scope without an LLM turn, and unit-of-work retention (retainUntilUtc).
 ---
 
 # Execution API: Entities & Units of Work
@@ -156,13 +158,42 @@ Two append-only logs hang off each unit of work:
 
 The HTTP API is insert-only for these logs. In-brain system tools can update a data entry by reference (BRA407). Merged telemetry is `GET /units-of-work/{id}/telemetry` (BRA403).
 
+### Retention
+
+Context and data are not kept forever (BRA634). Each unit of work gets a
+**`retainUntilUtc`** when it is created: the creation time plus the brain's
+retention days (the organisation's setting, default 7) — the same clock as a
+workflow run's retention. Changing the retention days later does not move an
+existing date. Units of work created before this change have no date and never
+expire.
+
+Retention **ends** when all of these are true:
+
+- `retainUntilUtc` has passed;
+- the unit of work is finished — `Complete`, `Cancelled` or `Failed`. An `Open`
+  or `InProgress` unit of work is never emptied, however old it is;
+- its latest unit-of-work eval run (`evalRunId`) is not still queued, scheduled,
+  running or awaiting approval, so an eval always has its input.
+
+Once retention has ended, context and data are hidden everywhere — this API,
+the unit-of-work page, the BRA407 tools and the `unitOfWork.context`,
+`unitOfWork.data` and `unitOfWork.summary` template tags (BRA204) — and a
+background retention job permanently deletes them, usually within about 15
+minutes (anything it misses is caught by a weekly sweep). The unit of work itself is kept:
+title, status, dates, reference, grading and eval fields, its variables, and
+its runs. Complete a unit of work's eval before its retention ends if the eval
+needs its context and data.
+
 A unit of work can also hold **variables** — key/value pairs keyed by the variable
 keys its type declares in the brain schema (see BRA213). These work like entity
 variables, but scope the value to a single piece of work (e.g. the external
 `jobId` created for this job) so a tool parameter bound with `unitofwork:` can
 inject it at dispatch (BRA214). Unit-of-work variables are not masked: the
 variable endpoints and the detail response return the stored value, with
-`isSensitive: false` on detail and list inclusion.
+`isSensitive: false` on detail and list inclusion. There is no stored
+sensitive flag for them yet (unlike entity variables), so the request body has
+no `isSensitive` for unit-of-work variables, and `{{unitOfWork.summary}}`
+(BRA204) leaves all unit-of-work variables out.
 
 ### `POST /units-of-work` — create a unit of work
 
@@ -236,10 +267,12 @@ JSON (`200 OK`, `application/json`) includes the summary fields plus:
 | Field | Notes |
 |---|---|
 | `variables` | `{ key, value, isSensitive }`. Values are present; `isSensitive` is `false`. |
+| `retainUntilUtc` | When context and data stop being kept. `null` for units of work created before retention (never expire). Also on list items. |
+| `retentionEnded` | `true` once retention has ended (see **Retention**). `context` and `data` are then empty. |
 | `context` | `{ date, title, message, source }`, in stored order. |
 | `data` | `{ date, source, type, body, tags, effort }`, in stored order. |
 
-Markdown (`200 OK`, `text/markdown`) is a document: a title line with status and dates, then `## Context`, `## Data`, and `## Variables`. Each context or data entry is a `###` heading. Each variable is `` `key`: value ``.
+Markdown (`200 OK`, `text/markdown`) is a document: a title line with status, dates and the retain-until date (when set), then `## Context`, `## Data`, and `## Variables`. Each context or data entry is a `###` heading. Each variable is `` `key`: value ``. Once retention has ended, `## Context` and `## Data` each say `The retention period has ended.`
 
 ```http
 GET /units-of-work/{id}?format=markdown
@@ -320,3 +353,48 @@ Transitions the unit of work to `Complete`, sets `completedDate`, and starts the
 **Idempotent** — completing an already-complete unit of work returns `200 OK` with no side effects (no duplicate eval).
 
 No request body. Response `200 OK` with the unit-of-work object (`variables` omitted), or `404 Not Found`.
+
+## Run and unit of work files
+
+Bash-mode workflows (**BRA424**) write files to the run's file scope (shared by a run and its continuations) and to the unit of work's `/uow` mount. These endpoints read them, and `PUT /runs/{runId}/files` adds a file to a run's scope. There are no delete or rename endpoints.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /runs/{runId}/files` | `{ retentionEnded, files: [{ path, sizeBytes, lineCount, contentType, updatedAt }] }`. No content. |
+| `GET /runs/{runId}/files/content?path=/out.json` | `{ file, retentionEnded, previewable, content, previewUnavailableReason, previewMaxBytes }` |
+| `GET /runs/{runId}/files/download?path=/out.json` | The file as an `application/octet-stream` attachment. |
+| `GET /units-of-work/{id}/files` (and `/content`, `/download`) | The same, for the unit of work's `/uow` files. Paths are relative to the mount, for example `/report.csv`. |
+
+- **Ordering:** the model's own files first, then `/_output` (spilled command output) and `/_trace`, each in path order.
+- **Preview:** text only, up to 256 KB. A binary file (a NUL byte or invalid UTF-8) or a larger file returns `previewable: false` with `previewUnavailableReason` `binary` or `too_large` and no content; download it instead.
+- **Tenancy:** the file scope comes from the run or unit of work in the API key's brain, never from the request. A run or unit of work in another brain, or a path outside its scope, is `404`. A path that is not absolute or tries to leave the root (`..`) is `400`.
+- **Retention:** run files are hidden once the scope's retain-until date has passed and no run sharing the scope is Queued, Scheduled, Running, AwaitingInput or AwaitingApproval, even before the clean-up job has deleted them. Then the list is empty with `retentionEnded: true`, and content and download return `410`.
+- **fileCount:** the admin run detail carries `fileCount` (omitted when zero) and the unit of work detail carries `fileCount`; the console shows its Files view only when it is above zero.
+
+### `PUT /runs/{runId}/files`: add a file to a run (no LLM turn)
+
+Saves one UTF-8 text file into the run's file scope, for example to seed input data before a bash-mode turn. It makes no LLM call, queues no run and does not change the run's status. Later runs that share the scope (continuations and child runs) see the file.
+
+Request body (JSON; the path is in the body because it contains slashes):
+
+| Field | Required | Notes |
+|---|---|---|
+| `path` | yes | Absolute file path, for example `/data/input.csv`. Normalised (`//`, `.` and `..` resolved), case-sensitive, at most 400 characters. `/bin`, `/dev`, `/_output`, `/_trace`, `/runs` and `/uow` are reserved. |
+| `content` | yes | The whole file as text. An empty string makes an empty file. Binary content (a NUL character or invalid UTF-16) is refused. |
+| `contentType` | no | A text media type (`text/*`, JSON, XML, YAML, CSV, or a `+json`, `+xml` or `+yaml` type). Any charset must be UTF-8. Stored with the file as the lower-case media type without parameters, and returned by the list and content endpoints. Defaults to `text/plain`. |
+
+Response `201 Created` for a new path (`Location` points at `/runs/{runId}/files/content?path=...`) or `200 OK` when an existing file is replaced. Last write wins: each write is a new version and reads return the latest. Body: `{ runId, created, path, sizeBytes, lineCount, contentType, sha256, updatedAt }`.
+
+Errors (`{ error, message }`):
+
+| Status | `error` | When |
+|---|---|---|
+| `400` | `invalid_request`, `invalid_path`, `reserved_path` | Missing body, path or content; a path that is not absolute, climbs above `/`, is `/`, contains a control character or is over 400 characters; a reserved path. |
+| `401` | | Missing or invalid brain API key. |
+| `404` | | Unknown run, or a run in another brain (the same response for both). |
+| `409` | `retention_ended` | The run's file scope is past retention (see above). Writes are allowed in any run status while the scope is within retention. |
+| `409` | `quota_exceeded` | The organisation's bytes or file-count limit for the run chain would be exceeded. Nothing is saved, and an existing file keeps its previous version. (409, not 429: the quota does not reset over time.) |
+| `409` | `no_file_scope` | The run was created before run files existed. |
+| `409` | `write_conflict` | A concurrent write changed the file; try again. |
+| `413` | `file_too_large` | The file is over the organisation's per-file limit (10 MB by default). The request body is also capped at 64 MB for this endpoint, a hard ceiling whatever the organisation limit; a larger body is refused with `413` before it is read, without the JSON error body. |
+| `422` | `invalid_content`, `invalid_content_type` | Binary content, or a content type that is not text. |

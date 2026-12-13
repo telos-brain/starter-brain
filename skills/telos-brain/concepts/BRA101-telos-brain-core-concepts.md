@@ -1,11 +1,11 @@
 ---
 name: Telos Brain Core Concepts
 code: BRA101
-version: 11
+version: 14
 description: The building blocks of a Telos Brain, how they relate, where
   knowledge lives (blueprints, journals, skills), the three ways a workflow
-  runs (sync, async, bot), and the two authoring styles — the essential mental
-  model before authoring or deploying a brain.
+  runs (sync, async, bot), tool mode (tools or bash), and the two authoring
+  styles — the essential mental model before authoring or deploying a brain.
 ---
 
 # Telos Brain Core Concepts
@@ -42,7 +42,7 @@ common way a brain drifts.
 |---|---|---|
 | **Blueprints** | What is true now: facts, context, preferences. | Found by title and replaced in place, so they stay current. |
 | **Journals** | What happened, in order: decisions, events, run notes. | Append-only. The platform stamps the time, author and reference. Scoped to the brain, a user, an entity or a unit of work. |
-| **Unit-of-work context and data** | The working record of one job. | Attached to that unit of work only (**BRA407**). |
+| **Unit-of-work context and data** | The working record of one job. | Attached to that unit of work only (**BRA407**). Kept for the brain's retention period: once a finished unit of work passes its retain-until date, its context and data are deleted and the unit of work itself is kept (**BRA402**). |
 | **Skills** | How to do things: practices and processes. | Transferable; never personal or customer data. |
 
 Rule of thumb: if a new note should overwrite the old one, it is a blueprint
@@ -70,6 +70,12 @@ How to build one: **BRA421**. Tools: **BRA419** (`send_to_user`) and
 
 Any workflow can also call another workflow as a tool, and wait for it or not
 (**BRA214**).
+
+A workflow has a tool mode. In the default, `tools`, each tool is declared
+to the model. In `bash` the model gets one `bash` tool and calls the
+workflow's tools as commands in `/bin` (**BRA424**). Bash-mode run files
+are limited per organisation (file size, run chain and unit of work totals),
+set by a Super Admin and enforced at write time.
 
 ## How a brain learns
 

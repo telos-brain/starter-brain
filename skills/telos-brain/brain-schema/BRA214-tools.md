@@ -1,7 +1,7 @@
 ---
 name: Brain Schema Tools
 code: BRA214
-version: 26
+version: 29
 description: How to author tool groups and tool YAML — caller-facing
   descriptions, api, mcp, system, workflow, and native tools, optional
   execution-mode (sync or async) on a workflow tool, manage_tool_call
@@ -186,7 +186,11 @@ uses them is in BRA207. Skill success criteria (`get_skill_success_criteria`)
 are documented in BRA411, and the skill file field is in BRA215. Image URL transcription
 (`transcribe_image`) is documented in BRA412. Product feedback
 (`send_feedback`) is documented in BRA420. The current local date and time
-(`get_current_date_and_time`) is documented in BRA423.
+(`get_current_date_and_time`) is documented in BRA423. The unit-of-work tools —
+add / list / get context and data, plus `list_uow_runs` and `get_uow_run` for
+the unit of work's workflow runs (BRA633), all by **reference** on the run's
+active unit of work — are documented in BRA407; `set_unit_of_work_grading` in
+BRA207.
 
 **Workflow tool** (routes to another workflow in the same brain):
 
@@ -777,6 +781,19 @@ Authorization: Bearer sk_live_xxx
 
 To authenticate via a query parameter instead (a GET endpoint keyed by
 `?api_key=…`), drop `header:` and set `method: GET` — see BRA202 §3.3.
+
+---
+
+## Tools in bash tool mode
+
+In a `tool-mode: bash` workflow (**BRA424**) each tool is a command in `/bin`:
+
+- Each model-visible parameter is a flag: `list_invoices --status PAID`. A JSON object works too: `--json '{"status":"PAID"}'`, or as JSON on stdin from a pipe or a here-document.
+- `<tool> --help` shows the description and the flags. Secret, entity, unit-of-work, input, user and fixed parameters are never shown and cannot be set by a flag.
+- Success is exit 0 with the result on stdout. An error is exit 1 with `tool_name: message` on stderr.
+- `response-markdown` applies only when the output reaches the terminal unredirected; piped output stays raw. `error-markdown` always applies.
+- `query-mode` tools keep their `jmes_query` flag. `jq` queries saved output; the supported subset is **BRA424**.
+- Do not name a tool after a bash command (`ls`, `cat`, `grep`). Deploy rejects it for bash-mode workflows.
 
 ---
 
