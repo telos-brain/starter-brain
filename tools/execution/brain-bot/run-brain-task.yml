@@ -1,0 +1,18 @@
+name: run_brain_task
+version: 1
+description: >-
+  Runs a job in the background on brain-task and posts the outcome back to
+  this conversation. Use it for anything beyond a quick lookup or a single
+  memory update: creating skills or categories, filing a dropped file,
+  several memory entries, or research. Put the whole job in request. The
+  call returns immediately. Do not poll.
+workflow:
+  code: brain-task
+  execution-mode: async
+parameters:
+  - name: request
+    description: >-
+      The job, written so the task can finish it without this conversation.
+      Include the outcome you need, the facts it must have and any file paths.
+    type: string
+    required: true

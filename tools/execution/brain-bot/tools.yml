@@ -1,0 +1,7 @@
+name: BrainBot
+description: >-
+  Workflow tool for BrainBot (brain-bot) that runs brain-task
+  asynchronously. The request parameter is passed into that workflow as
+  {{input.request}}.
+tools:
+  - run-brain-task.yml

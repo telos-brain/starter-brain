@@ -87,6 +87,7 @@ tools:
   - tools/system-tools/tools.yml
   - tools/journals/tools.yml
   - tools/execution/bot-mode/tools.yml
+  - tools/execution/brain-bot/tools.yml
 
 skills:
   - skills/telos-brain/skillbook.yml
@@ -125,3 +126,6 @@ workflows:
   - workflows/Maintenance/update-skill.md
   - workflows/Maintenance/update-workflow.md
   - workflows/Maintenance/update-brain.md
+  - workflows/brain-bot/brain-bot-system-prompt.md
+  - workflows/brain-bot/brain-bot.md
+  - workflows/brain-bot/brain-task.md
