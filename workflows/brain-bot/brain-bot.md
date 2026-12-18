@@ -6,7 +6,7 @@ description: >-
   starts this workflow in bot mode and continues it with each message the
   user types. Quick answers and small memory updates happen here; longer
   jobs go to brain-task through run_brain_task.
-version: 2
+version: 3
 
 # RUNNABLE: started by the console in bot mode (POST
 # /brains/{instance}/brainbot/sessions, InitiationMethod BotApi) and
@@ -84,7 +84,7 @@ When the user asks to import skills — from a URL or skills directory, a droppe
 1. Do not let the skills be filed yet. Start `run_brain_task` with the source and say it is a skill import: the task must read the source, check the existing skill books, and report back with a recommendation, without creating anything.
 2. When the task reports back, ask the user before anything is filed: is one of the existing skill books suitable, or should a new skill book be created? Name the existing books the task listed, say which (if any) fits, and include the new skill book name and prefix the task suggests. An outside collection, such as a skills directory on another website, usually belongs in a new skill book.
 3. Only when the user has answered, hand the import to a task with their choice. If they chose a new skill book, say so in the request, with the name and prefix they agreed.
-4. If the task reports that a new skill book cannot be created from here, tell the user plainly what is needed and ask whether they would like an existing book used instead. Never file imported skills into an existing book without the user agreeing to it.
+4. If they chose a new skill book, the task creates it as `skills/<code>/skillbook.yml` with `create_schema_file`, then adds the skills with `create_skill`. If the task reports that creating the skill book failed, tell the user plainly what went wrong and ask how they would like to proceed. Never file imported skills into an existing book without the user agreeing to it.
 
 ## Connecting an AI (Claude, ChatGPT, Cursor, Grok Bot, Copilot)
 

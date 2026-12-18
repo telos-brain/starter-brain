@@ -2,12 +2,13 @@
 # (BRA143 / BRA144). BrainId is harness-injected and must never appear as a
 # parameter. Prefer create_skill when creating skills with auto-assigned codes.
 name: create_schema_file
-version: 1
+version: 2
 description: >-
   Creates a schema file at the given path with full file content. Supports
   workflows/{code}.md (optional folders, e.g. workflows/jobs/{code}.md),
   tools/{group}/{name}.yml (group folder created if missing),
-  skills/{book}/{code}-{title}.md (optional category folders), and
+  skills/{book}/{code}-{title}.md (optional category folders),
+  skills/{book}/skillbook.yml (a new skill book), and
   blueprints/{code}/{title}.md. Routes through deploy parsing, validation,
   and version precedence; omit version to default to 1. On success, names the
   generated manifests (brain-compose.yml, tools.yml, …) that now include the
@@ -23,7 +24,9 @@ parameters:
       "workflows/jobs/review.md", "tools/core/my-tool.yml",
       "skills/telos-brain/BRA209-My-Skill.md", or
       "blueprints/product-brain/my-entry.md". Extra folders are created
-      automatically. Not accepted: generated manifests.
+      automatically. Also skills/{book}/skillbook.yml to create a new skill
+      book. Not accepted: brain-compose.yml, tools/*/tools.yml or
+      blueprints/*/blueprint.yml.
     type: string
     required: true
   - name: content
@@ -64,6 +67,7 @@ error-markdown: |
   - **BRA204** — Template Tag Taxonomy (if the file uses `{{…}}` tags)
 
   Rejected paths: `brain-compose.yml` and generated manifests
-  (`tools/*/tools.yml`, `skills/*/skillbook.yml`, `blueprints/*/blueprint.yml`).
+  (`tools/*/tools.yml`, `blueprints/*/blueprint.yml`). A new skill book is
+  `skills/{book}/skillbook.yml` (**BRA215**).
   Do **not** pass `brain_id`. On version conflict, bump `version` above the
   stored value or use `update_schema_file` for an edit.

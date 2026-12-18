@@ -1,7 +1,7 @@
 ---
 name: Schema System Tools
 code: BRA203
-version: 16
+version: 17
 description: The in-brain system tools that let a running brain inspect, edit,
   and create its own configuration-as-code schema — list_schema_files,
   search_schema_files, get_schema_file, update_schema_file, create_skill and
@@ -151,9 +151,12 @@ These apply to every schema-authoring workflow, including Plan (`WF-PLAN`):
      clone list the path under `playbooks:` (**BRA219**)
 2. **Manifest is generated.** Do **not** `create_schema_file` or
    `update_schema_file` on `brain-compose.yml`, `tools/*/tools.yml`,
-   `skills/*/skillbook.yml`, or `blueprints/*/blueprint.yml`. Creating the
+   or `blueprints/*/blueprint.yml`. Creating the
    leaf tool / skill / entry / workflow file already wires the generated
-   manifest. The only workflow edit usually required is adding the new tool
+   manifest. A skill book manifest (`skills/{book}/skillbook.yml`) is the
+   exception: `create_schema_file` creates a new skill book from it, and
+   `update_schema_file` edits the book's prefix, name, description,
+   categories and sync settings (BRA704). The only workflow edit usually required is adding the new tool
    name to the target workflow's `tools:` / `available-tools:` list.
 
 ## `create_schema_file`
@@ -165,11 +168,13 @@ Requires `path` and `content` (full file). Supported paths:
 | `workflows/{code}.md` or `workflows/{folder}/{code}.md` | Workflow |
 | `tools/{group}/{name}.yml` | Tool (group folder created if missing) |
 | `skills/{book}/{code}-{title}.md` | Skill (optional category folders) |
+| `skills/{book}/skillbook.yml` | New skill book. `{book}` must match `code`. Declare `code`, `prefix`, `name`, optional `description`, `categories` and sync settings; do not list skills — add them with `create_skill` (**BRA215**) |
 | `blueprints/{code}/{title}.md` | Blueprint entry |
 | `playbooks/{name}.yml` | Playbook (**BRA219**). Listed under `playbooks:` in the generated `brain-compose.yml`. |
 
 Rejected: `brain-compose.yml` and generated group manifests
-(`tools/*/tools.yml`, `skills/*/skillbook.yml`, `blueprints/*/blueprint.yml`).
+(`tools/*/tools.yml`, `blueprints/*/blueprint.yml`). `skills/*/skillbook.yml`
+is accepted, to create a new skill book.
 `connectors/{name}.yml` is **not** creatable via this tool yet — add the file
 and compose entry, then `brain deploy` (or edit an existing connector with
 `update_schema_file`). See **BRA209**.
@@ -251,9 +256,15 @@ error-markdown: |
 - **Exact-one-match edits.** `update_schema_file` refuses zero-match and
   multi-match edits, so an edit can never silently hit the wrong text.
 - **Manifest is read-only.** `brain-compose.yml` and generated group
-  manifests (`tools/*/tools.yml`, `skills/*/skillbook.yml`,
-  `blueprints/*/blueprint.yml`) are rejected by both `update_schema_file` and
-  `create_schema_file`. Creating the leaf file wires the manifest.
+  manifests (`tools/*/tools.yml`, `blueprints/*/blueprint.yml`) are rejected
+  by both `update_schema_file` and
+  `create_schema_file`. Creating the leaf
+  file wires the manifest.
+- **Skill book manifests are writable.** `skills/*/skillbook.yml` can be
+  created (a new skill book, listed automatically in `brain-compose.yml`) and
+  updated with `update_schema_file`. The book `code` cannot be changed, the
+  `skills:` lists are regenerated from the book's skills, and a category that
+  still has skills cannot be removed.
 - **Create via dedicated tools.** Prefer `create_skill` / `create_schema_file`.
   Calling `update_schema_file` with an empty `str_replace_old` is a fallback
   only for types those tools do not cover.

@@ -1,12 +1,14 @@
 name: update_schema_file
-version: 2
+version: 3
 description: >-
   Applies a targeted string-replace edit to a single schema file and persists
   it. Provide str_replace_old copied verbatim from get_schema_file; it must
   match exactly once. The file's version is bumped automatically. Do not use
   this to create files — use create_schema_file (or create_skill for skills).
   Generated manifests cannot be edited: brain-compose.yml, tools/*/tools.yml,
-  skills/*/skillbook.yml, blueprints/*/blueprint.yml.
+  blueprints/*/blueprint.yml. A skill book manifest
+  (skills/*/skillbook.yml) can be edited to change the book's prefix, name,
+  description, categories or sync settings.
 system:
   tool: update_schema_file
 parameters:

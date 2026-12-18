@@ -6,7 +6,7 @@ description: >-
   {{input.request}}. Builds and maintains the brain: memory entries,
   skills, skill book categories, journal notes, third-party connectors
   and tools, and reads files the user dropped into the chat.
-version: 3
+version: 4
 
 # TOOL: called by run_brain_task (execution-mode async), not started by the
 # user. Its send_to_user is handed back to the BrainBot conversation.
@@ -20,7 +20,7 @@ tool-mode: bash
 
 output-tokens: 5000, 10000, 20000
 caching: automatic
-max-turns: 30
+max-turns: 100
 thinking: adaptive
 thinking-effort: high
 
@@ -89,7 +89,8 @@ This applies when the request imports skills from a URL, a skills directory, a d
    - when the source looks like its own collection (for example an external skills directory whose skills share a prefix such as TEL), a suggested new skill book name and prefix.
    An outside collection usually belongs in its own skill book; do not recommend an existing book just because it is the closest.
 4. If the user has chosen an existing skill book, file the skills there. Check for skills that already say the same thing and update rather than duplicate. Add a category only when no existing category fits.
-5. If the user has chosen a new skill book, first try to create it: `create_schema_file` at `skills/<book-folder>/skillbook.yml` with the book's `name`, `code`, `prefix`, `description` and categories (follow BRA208 and BRA215). If that is rejected because a skill book manifest cannot be created here, do not file the skills anywhere. Report that a new skill book cannot be created from here, give the suggested name, prefix and categories, and say it can be added by deploying the brain with that `skillbook.yml`. Ask whether the user would like an existing book used instead.
+5. If the user has chosen a new skill book, create it with `create_schema_file` at `skills/<code>/skillbook.yml`. The folder name must match the book's `code`. Include `code`, `prefix`, `name`, `description`, and `categories` with unique `index` values (follow BRA208 and BRA215). `brain-compose.yml` lists the new book automatically. Then add the imported skills to the new book with `create_skill`. If the create is rejected, do not file the skills anywhere: report the error and the suggested name, prefix and categories, and ask how the user would like to proceed.
+6. To update an existing skill book (adding categories, or editing its name, description or sync settings), read `skills/<book>/skillbook.yml` with `get_schema_file` and edit it with `update_schema_file`. The book's `code` cannot be changed, and a category that still has skills cannot be removed.
 
 Never file imported skills into an existing skill book the user has not agreed to.
 
