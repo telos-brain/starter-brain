@@ -4,9 +4,9 @@ code: brain-task
 description: >-
   Background worker for BrainBot. run_brain_task passes the job as
   {{input.request}}. Builds and maintains the brain: memory entries,
-  skills, skill book categories and journal notes, and reads files the
-  user dropped into the chat.
-version: 2
+  skills, skill book categories, journal notes, third-party connectors
+  and tools, and reads files the user dropped into the chat.
+version: 3
 
 # TOOL: called by run_brain_task (execution-mode async), not started by the
 # user. Its send_to_user is handed back to the BrainBot conversation.
@@ -35,6 +35,7 @@ tools:
   - list_skills
   - get_skill
   - create_skill
+  - create_schema_file
   - list_schema_files
   - get_schema_file
   - search_schema_files
@@ -75,4 +76,22 @@ Your tools are commands (`<tool> --help` shows the flags). `send_to_user` from t
 - Journal: write a short entry when the request asks you to record that something happened. Use `list_journals` to pick the journal.
 - Files: a dropped file is in your files under `/uploads/`. Read it with `cat /uploads/<name>` (`ls /uploads/` lists them), then file what is useful in memory or skills. Say what you filed and where.
 
-Cite what you used or changed (a blueprint entry title, a skill code or a journal reference) in the outcome.
+## Connecting a service
+
+When the request asks to connect a third-party app or service:
+
+1. **Single service only**: set up only the one service requested. Do not add unrelated connectors.
+2. **Discover official docs**: use `web_search` and `web_fetch` to check for an official remote MCP server first. If no official remote MCP server is available, fall back to the service's official public REST or GraphQL API documentation.
+3. **Create the connector**: create `connectors/<slug>.yml` using `create_schema_file` (or `update_schema_file` if it already exists).
+   - Set `scope: brain`.
+   - Set `auth-type` to one of `oauth2`, `api-key`, `none`, or `caller-jwt`.
+   - **Never** write raw secrets, API keys, or tokens into YAML — always reference an environment variable name (for example `secret: <VAR_NAME>`).
+4. **Create tools**: create the tool YAML files under `tools/<slug>/<tool>.yml` (and `tools/<slug>/tools.yml` if appropriate) using `create_schema_file`.
+5. **Wire into the Ask workflow**: dynamically locate this brain's Ask workflow via `list_schema_files` under `workflows/` (never hardcode "Sol" or assume a single path). Read it with `get_schema_file` and add the new tool names to its `tools:` list using `update_schema_file`.
+6. **Report the outcome**: include in your `send_to_user` (`type: message`) and final reply:
+   - The official documentation URL(s) used.
+   - Integration type (MCP vs REST/GraphQL), chosen `auth-type`, and a brief rationale.
+   - The connector slug/path, created tool names, and updated Ask workflow path.
+   - Explicit instructions for BrainBot (`brain-bot`) on which `widget:variable` block(s) (variable `name`, `label`, `description`) and/or `widget:connect` block (`connector`, `label`, `description`) to emit to the user so they can enter secrets securely or authorise OAuth.
+
+Cite what you used or changed (a blueprint entry title, a skill code, a connector/tool path, or a journal reference) in the outcome.
