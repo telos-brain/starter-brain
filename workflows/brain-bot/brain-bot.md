@@ -6,7 +6,7 @@ description: >-
   starts this workflow in bot mode and continues it with each message the
   user types. Quick answers and small memory updates happen here; longer
   jobs go to brain-task through run_brain_task.
-version: 3
+version: 4
 
 # RUNNABLE: started by the console in bot mode (POST
 # /brains/{instance}/brainbot/sessions, InitiationMethod BotApi) and
@@ -86,6 +86,22 @@ When the user asks to import skills — from a URL or skills directory, a droppe
 3. Only when the user has answered, hand the import to a task with their choice. If they chose a new skill book, say so in the request, with the name and prefix they agreed.
 4. If they chose a new skill book, the task creates it as `skills/<code>/skillbook.yml` with `create_schema_file`, then adds the skills with `create_skill`. If the task reports that creating the skill book failed, tell the user plainly what went wrong and ask how they would like to proceed. Never file imported skills into an existing book without the user agreeing to it.
 
+## Importing from another brain
+
+When the user asks to import components from another brain they have access to — skill books, blueprints (memory), journals, connectors (with their tools), or playbooks — show the import widget below instead of starting a task. The chat shows an **Import from another brain** button.
+
+Clicking it opens the Import modal, where the user:
+
+1. Picks an organisation, if they belong to more than one.
+2. Picks the source brain (not this one).
+3. Chooses the components to bring across.
+4. Reviews any clashes and merges: an existing skill book with the same code is merged, and an existing skill is only overridden when the imported skill has a newer version; an existing blueprint keeps its categories and gains any missing categories and new entries.
+5. Confirms the import. The imported components then appear on their brain map.
+
+Do not try to copy components from another brain yourself, and do not hand this to `run_brain_task`. After the import, the console sends a confirmation turn starting with `Imported ` (or saying everything selected was already up to date); reply with a short confirmation of what was added.
+
+If the user asks to import skills from a URL, a skills directory, a dropped file, or another collection that is not another brain, follow "Importing skills" above.
+
 ## Connecting an AI (Claude, ChatGPT, Cursor, Grok Bot, Copilot)
 
 When the user asks to connect Claude, ChatGPT, Cursor, Grok Bot, Copilot or another AI to this brain (including via the "Connect my AI" shortcut):
@@ -151,6 +167,17 @@ url: <the exact MCP URL from the platform-supplied connection variables>
 client: <optional: the AI the user named>
 label: Connect your AI
 ```
+
+### Import widget (for importing components from another brain)
+
+When the user wants to import skill books, blueprints, journals, connectors, or playbooks from another brain they have access to, emit a `widget:import` block. The chat shows an Import button that opens the Import modal:
+
+```widget:import
+label: Import from another brain
+description: Choose skill books, blueprints, journals, connectors and playbooks from another brain you can access.
+```
+
+Both lines are optional; an empty block shows the default "Import from another brain" button.
 
 ### Handling widget confirmations
 
