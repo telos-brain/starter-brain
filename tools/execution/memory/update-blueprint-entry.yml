@@ -1,36 +1,54 @@
 name: update_blueprint_entry
-version: 3
+version: 4
 description: >-
-  Updates an existing memory entry by replacing an exact substring of its
-  content with new text. old_str must appear exactly once in the current
-  content. Pass blueprint (code or title) when more than one blueprint exists
-  at the current scope.
+  Updates an existing memory entry. Change content by replacing one exact
+  substring, move it with category, or set status to active or deleted.
+  Pass at least one of content, category, or status. status deleted hides
+  the entry from list, get and search; status active restores it. Use
+  add_blueprint_entry to create a new entry. Pass blueprint when more than
+  one blueprint exists at the current scope.
 system:
   tool: update_blueprint_entry
 parameters:
   - name: title
     param: title
-    description: The exact title of the entry to update.
+    description: Exact title of the entry to update.
     type: string
     required: true
   - name: old_str
     param: old_str
     description: >-
-      The exact substring of the current content to replace. Must appear
-      exactly once — include enough surrounding context to be unique.
+      Exact substring of the current content to replace. Must appear
+      exactly once. Needed when changing content.
     type: string
-    required: true
   - name: new_str
     param: new_str
-    description: The replacement text. Use an empty string to delete the matched text.
+    description: >-
+      Replacement text. May be empty to delete the matched text. Needed
+      when old_str is supplied.
     type: string
-    required: true
+  - name: category
+    param: category
+    description: >-
+      Existing category on the same blueprint. Moves the entry when
+      supplied.
+    type: string
+  - name: status
+    param: status
+    description: >-
+      active or deleted. deleted hides the entry; active restores a
+      deleted entry.
+    type: string
+    enum:
+      - active
+      - deleted
   - name: blueprint
     param: blueprint
     description: >-
-      Optional. Code or title of the blueprint to use. Required when more than
-      one blueprint exists at the current scope. A scope with a single
-      blueprint may omit it. An unknown name is an error and does not fall
-      back to another blueprint.
+      Blueprint code or title. Needed when more than one blueprint exists
+      at the current scope. An unknown name is an error.
     type: string
-    required: false
+
+on-error: |
+  Before retrying, load the relevant skill with `get_skill`:
+  - **BRA216** — Blueprints (categories, entry titles, and update_blueprint_entry)

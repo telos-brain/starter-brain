@@ -1,7 +1,7 @@
 ---
 name: Blueprints
 code: BRA216
-version: 3
+version: 4
 description: How to author blueprint.yml and blueprint entry markdown — scope,
   categories, and per-entry frontmatter. Load this when creating or editing a
   blueprint or one of its entries. A chronological log is a journal (BRA418).
@@ -78,11 +78,18 @@ Rules:
 - Because every `.md` in the folder becomes an entry, don't drop unrelated
   markdown into a blueprint folder.
 
+**Updating category or status.** Declarations live under `tools/memory/`.
+`update_blueprint_entry` can optionally move an entry to another existing
+category on the same blueprint, and optionally set `status` to `active` or
+`deleted`. `deleted` is a soft delete: the entry is hidden from list, get, and
+search, and can be restored with `status: active`. A deleted entry still
+occupies its title on that blueprint.
+
 **Deleting an entry (BRA682).** An organisation admin can permanently delete a
 memory entry from its page on the Memory tab. This removes the entry, its search
 chunks and embeddings, its checkpoint copies and its recorded inbox changes. It
 cannot be undone or restored from a checkpoint. If the entry's `.md` file is still
 in the brain's source, the next full deploy creates it again, so remove the file
-too. No AI or MCP tool can delete an entry.
+too. Permanent delete is not available through an AI or MCP tool.
 
 ---
