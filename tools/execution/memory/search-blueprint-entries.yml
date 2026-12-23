@@ -1,5 +1,5 @@
 name: search_blueprint_entries
-version: 3
+version: 4
 description: >-
   Searches memory entries for the ones most relevant to a query. Returns CSV
   Blueprint,Category,Title,Score. Pass those three values to get_blueprint_entry
@@ -23,7 +23,7 @@ parameters:
     required: false
   - name: max_results
     param: max_results
-    description: Optional. Maximum number of entries to return (default 5).
+    description: Optional. Maximum number of entries to return (default 10).
     type: string
     required: false
   - name: blueprint
