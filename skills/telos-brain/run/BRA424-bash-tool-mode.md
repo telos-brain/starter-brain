@@ -1,7 +1,7 @@
 ---
 name: Bash Tool Mode
 code: BRA424
-version: 10
+version: 12
 description: Workflows with tool-mode bash. The model gets one bash tool, and
   the workflow's tools are commands in /bin. Covers the supported and
   not-supported table, exit codes, the error format, the approval rule, the
@@ -14,13 +14,13 @@ description: Workflows with tool-mode bash. The model gets one bash tool, and
 
 A workflow that sets `tool-mode: bash` (**BRA217**, **BRA213**) gives the model one tool, `bash`. It is a restricted POSIX-style shell, with no operating system shell behind it. Each of the workflow's tools is a command in `/bin`. Omit `tool-mode`, or set `tool-mode: tools`, and the workflow behaves exactly as before.
 
-Be bash, do not teach bash. The model already knows bash. The prompt adds six lines and nothing else; one of them names `jq` for JSON and the core built-ins (`grep sed awk cut sort uniq wc head tail find xargs`), because `ls /bin` lists only the workflow's tools.
+Be bash, do not teach bash. The model already knows bash. The prompt adds six lines and nothing else; one of them names `jq` for JSON and the core built-ins (`grep sed awk cut sort uniq wc head tail find xargs`), because `ls /bin` lists only the workflow's tools. The `bash` tool description also ends with one "Not available" line (BRA680, approved by Andrew Butel) naming what the shell does not have and the alternatives: functions, `if`/`case`, subshells, backticks and the unsupported `${...}` forms; awk arrays and string functions; `awk --csv` for CSV files. That line is in the tool description only, never in the prompt.
 
 ## 1. What the model sees
 
 - One tool, `bash`, with `command` (required), `timeout_seconds` (default 600, maximum 3600) and `max_output_chars` (default 20000, maximum 100000). A workflow can change the defaults and the output maximum (section 7e); the tool description always shows the workflow's values.
 - Provider-native tools (`web_search`, `web_fetch`) are still declared beside `bash`. They are the one exception and are not in `/bin`.
-- A five-line contract before the workflow's system prompt. The last line states, as a fact, that a one-line status footer is appended to each turn's tool result.
+- A six-line contract before the workflow's system prompt. The last line states, as a fact, that a one-line status footer is appended to each turn's tool result.
 - The run status footer at the end of each turn's last tool result (section 7f).
 - One bash call is one turn. `max-turns`, injected skills, input tools, entity and unit-of-work scope and retention are unchanged.
 
@@ -41,6 +41,7 @@ A bash command name wins over a tool with the same name. Deploy rejects that cla
 
 - Flags: `list_customers --status active`. Each model-visible parameter is a flag.
 - JSON: `create_invoice --json '{"customer_id":"C-7"}'`, or JSON on stdin from a pipe or a here-document: `echo '{"customer_id":"C-7"}' | create_invoice`. The keys are the tool's parameters.
+- A missing required option names every missing one in a single error, so one turn fixes the call: `get_accounts: missing required options '--entity', '--account_type'; pass "" for any you do not need` (exit 2). Pass `--name ""` for a required option you have no value for.
 - `<tool> --help` lists only the parameters the model may set. Secrets, entity, unit-of-work, input, user and fixed values are bound by the brain and never shown. A flag for a bound parameter is rejected.
 - Success is exit 0 with the result on stdout. A tool error is exit 1 with `tool_name: message` on stderr.
 - `response-markdown` applies only when the tool's output reaches the terminal. Piped output stays raw. `error-markdown` always applies.
@@ -73,7 +74,7 @@ Run by itself, it pauses the run exactly as in tools mode. On resume the approve
 
 ## 6. Audit and telemetry
 
-Each tool call inside bash uses the run's scope, so secrets, simulation, audit, role gating, outbound request checks and recursion limits apply as they do in tools mode. The run shows one assistant row for `bash` and one tool result row. Each inner tool call is audited on its own (**BRA218**). Brain secret values are removed from the output before it is stored.
+Each tool call inside bash uses the run's scope, so secrets, simulation, audit, role gating, outbound request checks and recursion limits apply as they do in tools mode. The run shows one assistant row for `bash` and one tool result row. Each inner tool call is audited on its own (**BRA218**). Brain secret values are removed from the output before it is stored. A per-call trace file is written only in debug mode (section 8a).
 
 ## 7. Supported and not supported
 
@@ -87,11 +88,11 @@ Every form below is supported or never supported.
 | Pipes, redirection `> >> >\| < 2> 2>&1`, here-documents, tilde; `cat echo printf tee wc stat head tail rm mv cp touch mkdir cd pwd set` | Supported |
 | Globs `*` `?` `[a-z]`; `grep sed nl sort uniq cut tr find test [` | Supported |
 | `jq` (supported subset) | Supported |
-| Variables `NAME=value`, `$NAME`, `${NAME}`, arithmetic `$((...))`, `for`, `while`, `read -r`, `seq -s -w`, `xargs -0 -n -I -r -t -P 1` | Supported |
+| Variables `NAME=value`, `$NAME`, `${NAME}`, `${NAME:-x}` `${NAME:=x}` `${NAME:+x}` `${NAME#p}` `${NAME##p}` `${NAME%p}` `${NAME%%p}` `${NAME/a/b}` `${NAME//a/b}` `${#NAME}`, arithmetic `$((...))`, `for`, `while`, `read -r`, `seq -s -w`, `xargs -0 -n -I -r -t -P 1` | Supported |
 | Command substitution `$(...)`, unquoted or inside `"..."`, nested up to 4 levels (section 7c) | Supported |
-| `awk` (curated subset: `-F`, `-v`, patterns, `NR` `NF` `$n` `$NF`, variables, `BEGIN`/`END`, `print`, `printf`, `if`/`while`/`for` inside the program, `length($0)`) | Supported |
-| `awk` arrays, `in`, `delete`, `substr` `split` `sub` `gsub` and other functions, range patterns, `getline`, `system()`, `print > file`, `print \| cmd`, `-f`, user-defined functions, `ENVIRON`, `ARGV`, `RS` other than newline, `printf %*d` | Never (`awk: <feature> is not supported; <hint>`, exit 2) |
-| backticks (use `$(...)` instead), `<(...)`, `if`, `case`, functions, `&`, subshells `(...)`, `{ ...; }`, `{a,b}`, `[[ ... ]]`, `((...))` and `for ((...))`, `until`, `select`, `!`, `<<<`, `&>`, `\|&`, `$'...'`, `${NAME:-x}` and other `${...}` forms, `$1` `$@` `$#` `$$` | Never (`bash: syntax not supported: <form>; <hint>`, exit 2) |
+| `awk` (curated subset: `-F`, `--csv`/`-k`, `-v`, patterns, `NR` `NF` `$n` `$NF`, variables, `awk` arrays with `in`, `delete` and `for (k in a)`, `BEGIN`/`END`, `print`, `printf`, `if`/`while`/`for` inside the program, `length` `substr` `index` `split` `sub` `gsub` `match` `sprintf` `int` `toupper` `tolower`) | Supported |
+| `awk` `sqrt` `gensub` `asort` and other functions, `match()` with an array, range patterns, `getline`, `system()`, `print > file`, `print \| cmd`, `-f`, user-defined functions, `ENVIRON`, `ARGV`, `RS` other than newline, `printf %*d` | Never (`awk: <feature> is not supported; <hint>`, exit 2) |
+| backticks (use `$(...)` instead), `<(...)`, `if`, `case`, functions, `&`, subshells `(...)`, `{ ...; }`, `{a,b}`, `[[ ... ]]`, `((...))` and `for ((...))`, `until`, `select`, `!`, `<<<`, `&>`, `\|&`, `$'...'`, `${NAME:1:2}`, `${!NAME}`, `${NAME^^}` and other `${...}` forms, `$1` `$@` `$#` `$$` | Never (`bash: syntax not supported: <form>; <hint>`, exit 2) |
 | `xargs -P` above 1, `xargs -d -L -a -p -s -x -E`, `seq -f` | Never (`xargs: option '-P 2' is not supported; ...`, exit 1, with a hint) |
 | `read -a -d -n -p -s -t -u` | Never (`read: option '-a' is not supported; <hint>`) |
 | `env`, `export`, `printenv`, `unset`, `declare`, `eval`, `exec`, `source`, `.`, `sh`, `bash`, `sudo`, `curl`, `wget` | Never (`bash: <cmd>: not supported; <hint>`, exit 127) |
@@ -169,7 +170,9 @@ jq --arg c acme '.invoices[] | select(.customer == $c)' inv.json
 
 ## 7c. Variables, loops, seq and xargs
 
-Variables are plain strings set with `NAME=value` (or `NAME+=more`) and read with `$NAME` or `${NAME}`. An unset variable is empty. Unquoted expansions split on `IFS` and then glob, as in bash; quote them (`"$NAME"`) to keep spaces. `NAME=value command` sets it for that one command only, so `IFS=, read -r a b` works. All commands in one bash call share one set of variables (a pipeline stage is not a subshell), and variables do not carry over to the next call; save anything you need to a file.
+Variables are plain strings set with `NAME=value` (or `NAME+=more`) and read with `$NAME` or `${NAME}`. An unset variable is empty. There is no environment: a name the script did not set (`HOME`, `PATH`, a secret) is unset.
+
+**String forms (BRA680).** These work on script variables as in bash: `${NAME:-x}` (x when unset or empty), `${NAME-x}`, `${NAME:=x}` (also assigns), `${NAME:+x}`, `${NAME#p}` and `${NAME##p}` (remove the shortest or longest matching prefix), `${NAME%p}` and `${NAME%%p}` (suffix), `${NAME/a/b}` (first match), `${NAME//a/b}` (every match), `${NAME/#a/b}` and `${NAME/%a/b}` (anchored), and `${#NAME}` (length). Patterns are globs (`*` `?` `[...]` with POSIX classes); quoted parts are literal. The word may hold `$NAME`, quotes and another `${...}`, but not `$(...)`. `for d in 1:2026-12-01 2:2027-01-01; do echo "${d%%:*} ${d#*:}"; done` splits on the colon. Other forms (`${NAME:1:2}`, `${!NAME}`, `${NAME^^}`, `${NAME:?msg}`) return `bash: syntax not supported: this parameter expansion form ${...}; use ...` (exit 2); use `cut` or `sed` for them. Results follow the 1 MB expanded command cap and the 1 s pattern match time. Functions are not available: repeat the command in a `for` loop, or write the data to a file and process it with `awk`. Unquoted expansions split on `IFS` and then glob, as in bash; quote them (`"$NAME"`) to keep spaces. `NAME=value command` sets it for that one command only, so `IFS=, read -r a b` works. All commands in one bash call share one set of variables (a pipeline stage is not a subshell), and variables do not carry over to the next call; save anything you need to a file.
 
 `$((...))` is bash integer arithmetic (64-bit, `+ - * / % **`, comparisons, `&& || !`, bit operators, `?:`, `= += ++`, `0x` hex, `010` octal, `BASE#N`). An arithmetic error such as `division by 0` stops the whole call with exit 1.
 
@@ -197,15 +200,22 @@ for r in a b; do get_run --run "$r" > "$r.json"; echo "$r $(wc -c < "$r.json") $
 
 | Part | Supported |
 |---|---|
-| Flags | `-F fs` (`-F,` `-F:` `-F'\t'`; longer values are regular expressions), `-v var=value` (repeatable), `--`, `-h/--help` |
+| Flags | `-F fs` (`-F,` `-F:` `-F'\t'`; longer values are regular expressions), `--csv` or `-k` (CSV records, below; not with `-F`), `-v var=value` (repeatable), `--`, `-h/--help` |
 | Rules | `pattern { action }`, `BEGIN { }`, `END { }`; a pattern alone prints the line |
 | Patterns | expressions (`$3 > 10`, `NR == 1`, `&&` `\|\|` `!`), `/re/` (POSIX ERE), `$1 ~ /re/`, `!~` |
-| Fields and variables | `$0` `$1` ... `$NF` `$(i+1)`, `NR` `NF` `FNR` `FS` `OFS` `ORS` `FILENAME`, assignment to fields, `NF` and user variables; numbers and strings convert as in awk |
+| Fields and variables | `$0` `$1` ... `$NF` `$(i+1)`, `NR` `NF` `FNR` `FS` `OFS` `ORS` `SUBSEP` `RSTART` `RLENGTH` `FILENAME`, assignment to fields, `NF` and user variables; numbers and strings convert as in awk |
 | Operators | `+ - * / % ^`, `++ --`, `= += -= *= /= %= ^=`, comparisons, concatenation, `?:` |
 | Statements | `print`, `printf` (`%s %d %i %f %c %x %X %%` with flags, width and precision), `if/else`, `while`, `do/while`, `for (;;)`, `break`, `continue`, `next`, `exit [n]` |
-| Functions | `length` as `length($0)` only |
+| Arrays | `a[k]`, `a[i, j]` (joined with `SUBSEP`), `(k in a)`, `((i, j) in a)`, `for (k in a)`, `delete a[k]`, `delete a`, `length(a)` |
+| Functions | `length` `substr(s, m[, n])` `index(s, t)` `split(s, a[, fs])` `sub(re, repl[, target])` `gsub(re, repl[, target])` `match(s, re)` `sprintf(fmt, ...)` `int` `toupper` `tolower` |
 
-Anything else (arrays, `in`, `delete`, `for (k in a)`, `substr` `index` `split` `sub` `gsub` `match` `sprintf` `toupper` `tolower` `int` and other functions, range patterns, `getline`, `system()`, `print > file`, `print | cmd`, `-f progfile`, user-defined functions, `ENVIRON`, `ARGV`, `RS` other than newline, `printf %*d`, gawk flags and extensions) returns `awk: <feature> is not supported` with a hint, exit 2, and nothing runs. Count by key with `sort | uniq -c`, or `cut` and `while read`.
+**Arrays.** `for (k in a)` visits keys in a fixed order, unlike gawk: keys that look like numbers first, by value, then the rest in ordinal (byte) order, so the output is the same every run. Each pass counts as a loop iteration. All arrays in one awk run hold at most the call's pipe buffer of keys and values (10,000,000 characters by default, section 8); over that the run stops with exit 1 and `awk: arrays are over the N-character memory limit; narrow the input, or count by key with sort | uniq -c`. A name is a scalar or an array, not both (`attempt to use scalar `x' as an array`).
+
+**Functions.** `sub` and `gsub` change `$0` or the named variable, field or element, return the number of replacements, and treat `&` as the matched text (`\&` for a literal `&`). `split` clears the array and returns the count; `fs` is a regular expression, a one-character string, `" "` for whitespace or `""` for one character each. `match` sets `RSTART` and `RLENGTH`. Regular expressions in functions follow the same 1 s match time (exit 124).
+
+**CSV.** `awk --csv` (or `-k`) reads records the RFC 4180 way: fields are split on commas, a field in double quotes may hold commas, newlines and `""` for a quote, and a trailing `` is dropped. `awk --csv 'NR > 1 {print $2}' cash.csv` prints `Light, Power, Heating` where `-F,` would print `"Light`. `-F` with `--csv` is an error (exit 2); an unclosed quote at the end of the input is exit 1. `split(s, a)` with no separator splits `s` as CSV too.
+
+Anything else (`sqrt` `gensub` `asort` and other functions, `match()` with an array, range patterns, `getline`, `system()`, `print > file`, `print | cmd`, `-f progfile`, user-defined functions, `ENVIRON`, `ARGV`, `RS` other than newline, `printf %*d`, gawk flags and extensions) returns `awk: <feature> is not supported` with a hint, exit 2, and nothing runs.
 
 **Exit codes.** 0 ok; 1 `exit 1`, a runtime error (`division by zero attempted`, `attempt to access field -1`) or a limit; 2 usage, a syntax error (GNU wording with the line and a caret), a feature outside the subset, or a file that cannot be opened; 124 a regular expression over its 1 s match time.
 
@@ -216,7 +226,10 @@ awk -F, 'NR > 1 {print $2}' customers.csv                       # a field, skipp
 awk -v n=3 '$1 > n' scores.txt                                   # a value from the shell
 awk '{s += $3} END {print s}' sales.txt                          # a running sum
 awk '$1 != NR {print "gap at " NR; exit 1}' pages.txt            # check pages run 1..N
-cut -d' ' -f3 pages.txt | uniq -c | awk '$1 > 20 {print $2}'     # count by key without arrays
+awk '{n[$3]++} END {for (k in n) print k, n[k]}' pages.txt     # count by key
+awk --csv 'NR > 1 {t[$1] += $4} END {for (k in t) print k, t[k]}' cash.csv   # total per account, quoted names kept
+awk 'BEGIN {n = split("2026-12-01 2027-01-01", m, " "); for (i = 1; i <= n; i++) print i, m[i]}'
+awk '{gsub(/,/, "", $3); s += $3} END {print s}' amounts.txt     # strip thousands separators
 awk 'BEGIN {printf "%5.2f|%-5s|%x\n", 3.14159, "ab", 255}'
 ```
 
@@ -281,6 +294,17 @@ Run files (the run chain's files and `/uow`) are limited per organisation. A Sup
 - Every write, append and `cp` result is checked. A file over the per-file limit fails with `bash: <path>: File too large`, exit 1. Going over a chain or unit of work total fails with `bash: <path>: Disk quota exceeded`, exit 1. Errors name the path only and never the limit values.
 - Nothing is written when a limit is hit, and the run carries on. Recover with `rm` or a smaller write.
 - A changed limit applies within about a minute. Lowering a limit never deletes or truncates files: only growth is blocked, and `rm` or a shrinking overwrite still works.
+- **Pipes follow the one-file limit (BRA677).** The output of one command waiting for the next in a pipeline (a tool result piped to `grep`, `jq`, `sed`, `awk`) may be as large as the organisation's one-file limit, so a 15 MB tool result pipes through once the limit is 15 MB or more. The default is 10 MB. A pipe is never smaller than 1 MB and never larger than 32 MB, half of the 64 MB memory one bash call may use; above that the call stops with `bash: pipe buffer limit exceeded (32 MB, the most one bash call allows; the organisation file limit is N MB)`. The limit is read once per call. `sed` replacements stop at it and `awk` may print up to it (10,000,000 characters by default). `jq` output is still limited to 100,000 characters.
+
+## 8a. Debug mode and /_trace (BRA681)
+
+Bash mode can write one trace file per call, `/_trace/N.json`: the scrubbed command line, exit code, duration, output sizes, the `/_output` path if the output spilled, and one entry per simple command, including inner tool calls. It is a debugging aid and is **off by default**.
+
+- **Only in debug mode.** An organisation's debug mode is off unless a Super Admin turns it on, in the same organisation settings window as retention and the run file limits. Org admins, users and AI or MCP tools cannot see or change it. While it is on, every brain in the organisation writes `/_trace/N.json`, exactly as before. While it is off, no `/_trace` file is written.
+- **No other difference.** Run results, tool results, exit codes, the status footer, audit rows, telemetry, secret scrubbing, run messages, the run view, evals and replay are the same with debug mode on or off. Nothing reads the trace files back. `/_output/N.txt` spill files are not part of debug mode: they are always written, because the model reads them back from the output preview.
+- **With debug mode off**, `ls /_trace` and `cat /_trace/1.json` give the usual `No such file or directory`, and the run files panel and API show no `/_trace` entries. `/_trace` stays reserved and read-only either way: writes and uploads there are refused, and `rm` refuses a trace file that exists.
+- **A changed setting applies within about a minute**, like the run file limits. Files already written stay until the run files are cleaned up. Trace files count toward the run file limits only while they are written, so with debug mode off a run reaches those limits a little later.
+- A workflow never needs `/_trace`. Do not read it from a bash-mode workflow.
 
 ## 9. Authoring bash-mode workflows
 

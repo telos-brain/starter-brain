@@ -182,8 +182,8 @@ signup) and are **not** public:
 
 | Method | Path | Role | Purpose |
 |---|---|---|---|
-| `GET` | `/organisations/me` | Admin | Current organisation profile |
-| `PATCH` | `/organisations/me` | Admin | Rename the organisation |
+| `GET` | `/organisations/me` | Admin | Current organisation profile, including Country |
+| `PATCH` | `/organisations/me` | Admin | Rename the organisation and set Country |
 | `GET` | `/organisations/me/balance` | Admin / Member | Credit balance in cents |
 | `GET` | `/organisations/me/billing/statement` | Admin | Month-scoped billing statement |
 | `POST` | `/organisations/current/api-keys` | Admin | Mint an additional organisation API key |

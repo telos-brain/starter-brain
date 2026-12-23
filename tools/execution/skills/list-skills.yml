@@ -1,11 +1,12 @@
 # Tool definition: self-contained description of a single brain tool.
 # The owning group is defined by the tools.yml in this folder.
 name: list_skills
-version: 1.0
+version: 1.1
 description: >-
-  Lists every active skill in a SkillBook as CSV with columns
-  code,name,description. Use when you need the full catalogue for a book;
-  use find_available_skills for semantic search, and get_skill to load a
+  Lists skills or skill books. By default returns a full list of active
+  skills as CSV. Pass list=skillbooks for a list of skill books and
+  categories. Omit skillbook_code to list skills across all skill books.
+  Use find_available_skills for semantic search, and get_skill to load a
   skill's full instructions.
 
 # This is a system tool: it is executed by an in-brain system tool rather than an
@@ -14,12 +15,22 @@ system:
   tool: list_skills
 
 parameters:
+  - name: list
+    param: list
+    description: >-
+      Optional. What to list: "skills" (default) for a full list of skills,
+      or "skillbooks" for a list of skill books and categories.
+    type: string
+    enum:
+      - skills
+      - skillbooks
   - name: skillbook_code
     param: skillbook_code
     description: >-
-      Required. The code of the SkillBook to list (e.g. "BRA", "ENG").
+      Optional. Limit the skill list to one SkillBook (e.g. "BRA", "ENG").
+      Omit to list skills across all skill books. Ignored when list is
+      skillbooks.
     type: string
-    required: true
 
 on-error: |
   Before retrying, load the relevant skill with `get_skill`:

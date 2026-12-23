@@ -1,7 +1,7 @@
 ---
 name: Journals
 code: BRA418
-version: 1
+version: 2
 description: When to write a journal instead of a blueprint, how journal scope
   works, and how the journal system tools behave. Nothing here is specific to
   one brain template.
@@ -23,6 +23,12 @@ Blueprints require unique titles and replace an entry in place. Entity and
 unit-of-work blueprints are shared by every instance of that type. A journal
 entry is append-only. The platform stamps the time, the author and the
 reference. The writer does not name the scope.
+
+The one exception to append-only is an organisation admin on the Memory page,
+who can permanently delete a journal entry (**BRA682**). The row and its
+embedding are removed for good and cannot be restored. The reference is never
+reused, because the journal's counter does not go back. No journal system tool
+can delete an entry.
 
 ## Definition
 

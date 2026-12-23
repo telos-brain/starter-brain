@@ -1,7 +1,7 @@
 ---
 name: Send to User System Tool
 code: BRA419
-version: 5
+version: 6
 description: The send_to_user system tool — post a status update or a message
   to the user of a bot-mode run without ending the turn. Delivers to the
   callback URL stored by POST /workflows/{code}/run/bot. A descendant of that
@@ -52,12 +52,12 @@ The tool returns as soon as the POST is queued. It does not wait for the receive
 On a descendant of a bot (a workflow-tool child, including a grandchild): the tool does not POST. The text is injected into the first bot ancestor as a user turn:
 
 ```text
-<send_to_user type="status" run_id="{thisRunId}">
+<subworkflow_message run_id="{childRunId}" workflow="{code}" type="status">
 {text}
-</send_to_user>
+</subworkflow_message>
 ```
 
-That bot decides what to tell the user. A synchronous descendant waits while the bot turn that is making this call is still running, and the text is delivered when that turn ends. For an asynchronous child, a bot turn that is already running is aborted and replaced (BRA403).
+The tag names the child task that sent the text (`run_id` and `workflow`). It does not say that the text was sent to the user. `type` is the same `status` or `message` the child passed. That bot decides what to tell the user. A synchronous descendant waits while the bot turn that is making this call is still running, and the text is delivered when that turn ends. For an asynchronous child, a bot turn that is already running is aborted and replaced (BRA403).
 
 A run with no bot ancestor cannot send. The tool returns an error and the run is not failed.
 

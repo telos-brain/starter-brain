@@ -1,7 +1,7 @@
 ---
 name: "Execution API: Workflow Execution & Telemetry"
 code: BRA403
-version: 36
+version: 37
 description: How to list a brain's workflows (with pending inbox-task counts),
   run them synchronously (SSE streaming), asynchronously (fire-and-forget
   with callback), or in bot mode (background turns that stay open on the same
@@ -332,6 +332,16 @@ When the child settles, the reply is injected into the first bot ancestor as a u
 ```
 
 `status` is `failed` when the child failed, and `awaiting_input` when the child stayed open. A synchronous descendant (one that is not running in the background) waits while that bot turn is still the one making the call, and is delivered when the turn ends. The wait retries about every 15 seconds for up to 30 minutes, then the message is dropped. An asynchronous child runs in the background, so a bot turn that is already running is aborted and replaced, the same way as a new user message.
+
+When a descendant calls `send_to_user`, the text is injected into the first bot ancestor the same way, as a message from that child task:
+
+```text
+<subworkflow_message run_id="{childRunId}" workflow="{code}" type="status">
+{text}
+</subworkflow_message>
+```
+
+`type` is `status` or `message`. The bot still decides what the user sees (**BRA419**).
 
 ### `manage_tool_call` modes
 

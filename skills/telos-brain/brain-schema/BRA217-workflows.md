@@ -1,12 +1,12 @@
 ---
 name: Workflows
 code: BRA217
-version: 25
+version: 27
 description: How to author workflow markdown — frontmatter, types, triggers,
   tools / available-tools, tool-mode (tools or bash), input-tools, LLM
-  execution settings, session timeout, external agent deployment, the MCP
-  server URL for a type MCP workflow, and how a workflow tool's
-  execution-mode decides whether this run waits. Load this when creating
+  execution settings, queue-timeout, session timeout, external agent
+  deployment, the MCP server URL for a type MCP workflow, and how a workflow
+  tool's execution-mode decides whether this run waits. Load this when creating
   or editing a workflow, or when you need that workflow's MCP URL.
 ---
 
@@ -39,6 +39,7 @@ type: RUNNABLE                         # optional; one of TOOL | RUNNABLE | TRIG
 #   - inbox:WORKFLOW_UPDATE:medium
 # model: anthropic/claude-sonnet-5-5   # optional; provider/model (see BRA210)
 # failover-workflow: WF-BACKUP         # optional; other workflow code in this brain (§2a)
+# queue-timeout: 300                   # optional; seconds to wait for each hosted-model slot before the next model (§2b)
 # tool-mode: bash                      # optional; tools (default) | bash: one bash tool, tools in /bin (BRA424)
 # model: openai/gpt-4o                 # OpenAI
 # model: telosbrain/xai/grok-4.6       # Telos-hosted Grok (brain credit, 2× xAI list)
@@ -303,6 +304,16 @@ One hop. If the failover workflow's list is also exhausted, the run fails. A mis
 
 Omit the key when unused. Extract never writes `null`.
 
+## 2b. Waiting for a free model slot (`queue-timeout`)
+
+`queue-timeout` is how many seconds this run stays queued for a free slot on a model the organisation hosts before it tries the next model in the `model:` list.
+
+Set it on a workflow whose list includes a hosted model (Organisation Settings → LLM Models). Those models have a slot count: only that many runs can use the model at once. Each hosted model in the list gets its own wait. Omit the key to wait 120 seconds. Set `0` to leave a full model at once. The longest wait is 86400 seconds (24 hours). A value outside `0` to `86400` fails deploy.
+
+When the wait ends with still no slot, the run uses the next model. When that hosted model is the last in the list, the run fails. A `failover-workflow` is used at once in that case. A later turn on an open chat or bot session that still has no slot fails that turn and leaves the session open, so the caller can send another message.
+
+Cloud providers have no slot queue. Numbered `local_N` runners use the server slot wait in **BRA106** §8 and **BRA210** §3.
+
 ## 3. LLM execution settings (optional)
 
 A workflow may declare fine-grained control over how the model call runs.
@@ -345,6 +356,7 @@ min-p: 0.05                    # omit | number from 0 to 1 inclusive (OpenRouter
 presence-penalty: -0.5         # omit | number from -2 to 2 inclusive (OpenAI, Azure, OpenRouter, local)
 max-recursion-depth: 5         # 5 (default) | max nesting depth for recursive workflow invocations
 max-runs-per-hour: 120         # 120 (default) | max executions of this workflow per rolling hour
+queue-timeout: 300             # 120 (default) | seconds to stay queued for a free slot on each hosted model before the next model (§2b). 0 moves on at once
 bash-timeout-seconds: 1800     # 600 (default) | tool-mode bash only: default timeout_seconds, 1 to 3600 (BRA424)
 bash-max-output-chars: 40000   # 20000 (default) | tool-mode bash only: default max_output_chars (auto-spill threshold)
 bash-max-output-ceiling: 50000 # 100000 (default) | tool-mode bash only: most max_output_chars a call may ask for (lower only)
@@ -367,6 +379,7 @@ bash-max-output-ceiling: 50000 # 100000 (default) | tool-mode bash only: most ma
 | `presence-penalty` | omit the field | a number from `-2` to `2` inclusive, at most two decimal places |
 | `max-recursion-depth` | `5` | a positive integer |
 | `max-runs-per-hour` | `120` | a positive integer |
+| `queue-timeout` | `120` (seconds) | a whole number from `0` to `86400`. `0` leaves a full model at once. See §2b |
 | `bash-timeout-seconds` | `600` | a whole number from `1` to `3600` (the system maximum timeout) |
 | `bash-max-output-chars` | `20000` | a whole number from `1` to the workflow's output ceiling |
 | `bash-max-output-ceiling` | `100000` | a whole number from `1` to `100000` (a workflow can only lower it) |

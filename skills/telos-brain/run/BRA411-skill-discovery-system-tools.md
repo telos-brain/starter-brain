@@ -1,11 +1,11 @@
 ---
 name: Skill Discovery System Tools
 code: BRA411
-version: 7
+version: 8
 description: The in-brain system tools for discovering and loading skills —
   list_skills, find_available_skills, get_skill and
-  get_skill_success_criteria. list_skills returns the full SkillBook catalogue
-  as CSV (code, name, description); find_available_skills ranks by semantic
+  get_skill_success_criteria. list_skills returns a full list of skills, or a
+  list of skill books and categories; find_available_skills ranks by semantic
   relevance; get_skill loads full instructions (and may promote tools);
   get_skill_success_criteria returns what good looks like, for eval grading,
   without loading the skill.
@@ -37,15 +37,16 @@ brain id.
 
 | Tool | Purpose | Key parameters | Returns |
 |---|---|---|---|
-| **`list_skills`** | Full SkillBook catalogue | `skillbook_code` | CSV `code,name,description` |
+| **`list_skills`** | Full skill list, or skill books and categories | optional `skillbook_code`; `list` (`skills` default, or `skillbooks`) | CSV of skills, or markdown of skill books and categories |
 | **`find_available_skills`** | Semantic top matches | `query`; optional `skillbooks` | Markdown in `<available_skills>` |
 | **`get_skill`** | Full skill body (+ tool promotion) | `code` | Markdown skill content |
 | **`get_skill_success_criteria`** | What good looks like, for eval grading | `code` | JSON `code`, `name`, `description`, `success_criteria` |
 
 Intended flow:
 
-1. Prefer **`list_skills`** when you already know the SkillBook code and need
-   every skill (audit, enumeration, pick by exact title/code).
+1. Prefer **`list_skills`** when you need a full list of skills, or a list of
+   skill books and categories. Omit `skillbook_code` when you do not yet know
+   which books exist.
 2. Prefer **`find_available_skills`** when you have a natural-language need and
    want the most relevant handful.
 3. Call **`get_skill`** with a skill code to load full instructions before
@@ -57,13 +58,14 @@ Intended flow:
 
 | | |
 | --- | --- |
-| **Purpose** | Return every active skill in one SkillBook |
-| **Parameters** | `skillbook_code` (required) — e.g. `BRA`, `ENG` |
+| **Purpose** | Return a full list of skills, or a list of skill books and categories |
+| **Parameters** | `list` optional (`skills` default, or `skillbooks`); `skillbook_code` optional — e.g. `BRA`, `ENG` |
 | **YAML** | `tools/system-tools/list-skills.yml` |
 
 ### Returns
 
-CSV with header row:
+When `list` is `skills` (the default) and `skillbook_code` is supplied, CSV
+with header row:
 
 ```
 code,name,description
@@ -71,24 +73,39 @@ BRA101,Telos Brain Core Concepts,Foundational theory of Telos Brain…
 BRA201,Brain Schema,Designing and structuring brain schemas…
 ```
 
+When `skillbook_code` is omitted, the same skill list covers every skill book
+and adds a `skillbook_code` column:
+
+```
+skillbook_code,code,name,description
+BRA,BRA101,Telos Brain Core Concepts,Foundational theory of Telos Brain…
+ENG,ENG101,Engineering Practice,How engineering work is delivered…
+```
+
 | Column | Source |
 | --- | --- |
+| `skillbook_code` | The skill book code (all-books listing only) |
 | `code` | The skill code |
 | `name` | The skill title |
 | `description` | The skill description (empty string when unset) |
+
+When `list` is `skillbooks`, nested markdown lists each skill book's code,
+title and description, then each category's code, range and description.
+`skillbook_code` is ignored in this mode.
 
 Only **active** skills are returned, ordered by `code`.
 Embeddings are **not** required — skills without vectors still appear.
 
 ### Errors (plain English)
 
-- Missing `skillbook_code`
+- `list` is not `skills` or `skillbooks`
 - SkillBook not found in this Brain
 - Invalid JSON arguments
 
 ### When to use
 
-- Enumerate a book before creating a new skill (`create_skill` / BRA203)
+- Discover which skill books and categories exist (`list=skillbooks`)
+- Enumerate every skill, or one book, before creating a new skill (`create_skill` / BRA203)
 - Confirm a code exists without loading full content
 - Browse a small/medium book end-to-end
 
@@ -165,8 +182,8 @@ rubric is `WF-EVAL-RUN`.
 
 ## Safety and scope
 
-- **Brain-scoped.** Never pass Brain id or SkillBook id — only `skillbook_code`
-  / skill `code` strings.
+- **Brain-scoped.** Never pass Brain id or SkillBook id — only optional
+  `skillbook_code`, `list`, or skill `code` strings.
 - **Active skills only.** Deleted skills and books are excluded.
 - **Progressive disclosure.** List/search first; `get_skill` for full body.
 

@@ -1,7 +1,7 @@
 ---
 name: LLM Providers and Models
 code: BRA210
-version: 30
+version: 32
 description: Supported AI providers for workflow runs, the provider/model string
   format, example model codes, credential variable names, the Telos Brain
   platform aggregator (telosbrain/xai/grok-4.6 and
@@ -89,6 +89,8 @@ before the run and do not hop.
 
 A different prompt or tool set is `failover-workflow:` on the workflow (**BRA217**), not another entry in this list and not a silent cloud default. That hop runs only after this list is exhausted, on the same run, and still does not fall through to `DEFAULT_LLM_MODEL` or a leftover provider key.
 
+A model the organisation hosts (Organisation Settings → LLM Models) has a slot count. When every slot is taken, the run stays queued for `queue-timeout` seconds on that model, then tries the next model in this list (**BRA217** §2b). The default is 120 seconds. `0` tries the next model at once. When the hosted model is the last in the list, the run fails after the wait. A `failover-workflow` is used at once when the list has ended.
+
 If none of those candidates have a credential, the run does not start and the
 error lists what was tried (or explains that no model is configured). Set a
 brain default for workflows that omit `model:`. A workflow that sets `model:`
@@ -145,6 +147,8 @@ put in the error); neither → no Access headers are sent. Cloudflare can see pr
 edge, so only use this where that is acceptable for the brain's data.
 
 How many calls one runner may have open, and how long an interactive call waits for a slot, are set on the machine before `brain start` (`LOCAL_LLM_MAX_IN_FLIGHT`, default 4, and `LOCAL_LLM_PRIORITY_SLOT_WAIT_SECONDS`, default 15). They are not brain environment variables. Local auto-compaction is off until `LOCAL_LLM_N_AUTO_COMPACTION` or `LOCAL_LLM_DEFAULT_AUTO_COMPACTION_TOKENS` is set. **BRA106** §8.
+
+A model the organisation hosts uses `queue-timeout` on the workflow (**BRA217** §2b).
 
 How to wire this on a local Docker stack (including `host.docker.internal`):
 **BRA106** §8. After changing `.env` runner URLs, Access vars, `DEFAULT_LLM_MODEL`, compose

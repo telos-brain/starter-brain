@@ -1,7 +1,7 @@
 ---
 name: "Execution API: Entities & Units of Work"
 code: BRA402
-version: 12
+version: 13
 description: How to create, list, update, and delete entities, and how to
   create, list, read, and complete units of work via the Execution API —
   including paged lists, optional variable inclusion, sensitive-value masking,
@@ -365,7 +365,7 @@ Bash-mode workflows (**BRA424**) write files to the run's file scope (shared by 
 | `GET /runs/{runId}/files/download?path=/out.json` | The file as an `application/octet-stream` attachment. |
 | `GET /units-of-work/{id}/files` (and `/content`, `/download`) | The same, for the unit of work's `/uow` files. Paths are relative to the mount, for example `/report.csv`. |
 
-- **Ordering:** the model's own files first, then `/_output` (spilled command output) and `/_trace`, each in path order.
+- **Ordering:** the model's own files first, then `/_output` (spilled command output) and `/_trace`, each in path order. `/_trace` (one `N.json` per bash call) is only written while the organisation's Super Admin debug mode is on (BRA681), so it is usually absent; `/_output` is always written when output spills.
 - **Preview:** text only, up to 256 KB. A binary file (a NUL byte or invalid UTF-8) or a larger file returns `previewable: false` with `previewUnavailableReason` `binary` or `too_large` and no content; download it instead.
 - **Tenancy:** the file scope comes from the run or unit of work in the API key's brain, never from the request. A run or unit of work in another brain, or a path outside its scope, is `404`. A path that is not absolute or tries to leave the root (`..`) is `400`.
 - **Retention:** run files are hidden once the scope's retain-until date has passed and no run sharing the scope is Queued, Scheduled, Running, AwaitingInput or AwaitingApproval, even before the clean-up job has deleted them. Then the list is empty with `retentionEnded: true`, and content and download return `410`.

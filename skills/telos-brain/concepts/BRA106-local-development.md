@@ -1,7 +1,7 @@
 ---
 name: Local Development
 code: BRA106
-version: 18
+version: 19
 description: How to run Telos Brain locally with the CLI and Docker — start,
   stop, deploy, credentials, pointing connectors at a host app via
   host.docker.internal, and running workflows or embeddings against a local
@@ -337,6 +337,8 @@ LOCAL_LLM_1_BASE_URL=http://host.docker.internal:11434/v1
 ### How many calls one runner will take
 
 `LOCAL_LLM_N_*` tells a brain where the runner is. How many calls that runner may have open is a setting on the brain server, because it depends on the machine. The default is 4 in-flight calls, and an interactive call waits 15 seconds for a free slot. That default matches an EdgeXpert box running NVIDIA NIM. A laptop running one Ollama model should use 1, and should match Ollama's `OLLAMA_NUM_PARALLEL` (its own default is 1). A cap higher than the runner will actually execute queues work inside the runner and holds a brain slot for the whole decode.
+
+This wait is for numbered `local_N` runners. A model the organisation hosts stays queued for the workflow's `queue-timeout` instead (**BRA217** §2b).
 
 Set these on the server process. `brain deploy` does not apply them. Restart the server after a change. A cap outside 1 to 32, or a wait outside 0 to 300 seconds, is ignored and the default is used. A wait of 0 means an interactive call does not wait. The same wait is how long an interactive call waits for the first response byte. A cold prompt of about 100,000 tokens can take longer than 15 seconds to return its first byte. Set `LOCAL_LLM_PRIORITY_SLOT_WAIT_SECONDS=120` on a server that runs prompts of that size. Eval and inbox runs already wait up to 2 minutes for the first byte.
 

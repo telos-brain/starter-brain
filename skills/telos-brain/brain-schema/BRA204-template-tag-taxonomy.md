@@ -2,7 +2,7 @@
 name: Template Tag Taxonomy
 code: BRA204
 description: Canonical reference for double-curly-bracket template tags used in workflow Instructions, tool response-markdown / error-markdown, and tool audit title / body. Covers the input scope from Execution API variables, workflow-tool / run_workflow parameters, and input-tools mappings, and the arguments scope for the call being audited.
-version: 32
+version: 33
 ---
 
 # Template Tag Taxonomy
@@ -386,6 +386,39 @@ Notes:
 ## Clock
 UTC: {{now.utcDayOfWeek}} {{now.utcDate}} {{now.utcTime}}
 Local: {{now.localDayOfWeek}} {{now.localDate}} {{now.localTime}}
+```
+
+---
+
+### 3.4a `user`
+
+| | |
+| --- | --- |
+| **Type** | Scalar bag (always available) |
+| **Sort** | N/A |
+| **Requires** | Nothing — resolved at render time |
+
+| Field | Description |
+| --- | --- |
+| `user.name` | Acting brain user name, then the caller member name. Blank when the run has neither |
+| `user.timezone` | Brain `TIMEZONE` IANA id (e.g. `Pacific/Auckland`). `UTC` when unset or unrecognised |
+| `user.country` | Organisation Country. When that is blank, the country for `user.timezone`. When that is unknown, `New Zealand` |
+| `user.currency` | ISO currency code and symbol for `user.country` (e.g. `NZD $`, `USD $`) |
+
+Notes:
+
+- There is no organisation-level timezone column. `user.timezone` uses the same brain `TIMEZONE` variable as `{{now.local*}}`.
+- Organisation Country is edited in Organisation Settings. Known values are stored as ISO 3166-1 alpha-2 codes and rendered as the country name. A blank value is treated as New Zealand.
+- User variables on the brain user are not exposed.
+
+**Example:**
+
+```markdown
+## User information
+Name: {{user.name}}
+Timezone: {{user.timezone}}
+Country: {{user.country}}
+Currency: {{user.currency}}
 ```
 
 ---
@@ -827,6 +860,7 @@ Notes:
 | `run` | — | `reference` (AI-facing run code for `set_run_grading` and `set_skill_grading`), `telemetry` (full subject run as JSON, same as Export telemetry) |
 | `skillBooks` | root → `.categories` → `.skills` | `skillBook.*`, `category.*`, `skill.*` |
 | `now` | — | `utcDate`, `utcTime`, `utcDayOfWeek`, `localDate`, `localTime`, `localDayOfWeek` |
+| `user` | — | `name`, `timezone`, `country`, `currency` |
 | `result` | `.items`, and any array field | `{field}` (dots walk objects); `items`/`count` for a baked-query array; `value` for a baked-query scalar |
 | `input` | — | `{key}` (flat; Execution API `variables` + workflow-tool / `run_workflow` params) |
 | `blueprint` | `.categories` → `.entries`; `.entries` | `blueprint.code/name/description`; `category.name/description`; `entry.title/version/category` |
